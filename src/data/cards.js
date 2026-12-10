@@ -23,4 +23,17 @@ export const CARDS = {
     gaps: ['Notwendiges', 'Hinreichendes', 'f\u2033', '< 0', '> 0', 'entscheidet'],
     words: ['Notwendiges', 'Hinreichendes', 'f\u2033', 'f', '< 0', '> 0', 'entscheidet'],
   },
+  K4: {
+    title: 'Wendepunkt',
+    parts: ['An Wendepunkten ist der Anstieg der Funktion am ', 0, '; die 1. Ableitung hat dort ein ', 1, ', die 2. Ableitung eine ', 2, '. Notwendiges Kriterium: ', 3, '. Hinreichendes Kriterium: ', 4, '. f\u2034(x_W) > 0 \u21d2 ', 5, '-Wendestelle, f\u2034(x_W) < 0 \u21d2 ', 6, '-Wendestelle.'],
+    gaps: ['steilsten', 'Extremum', 'Nullstelle', 'f\u2033(x_W) = 0', 'f\u2034(x_W) \u2260 0', 'Rechts-links', 'Links-rechts'],
+    words: ['steilsten', 'flachsten', 'Extremum', 'Nullstelle', 'f\u2033(x_W) = 0', 'f\u2034(x_W) \u2260 0', 'Rechts-links', 'Links-rechts'],
+  },
+  K5: {
+    title: 'Sattelpunkt',
+    parts: ['Ein Sattelpunkt ist ein ', 0, ' mit ', 1, ' Tangente. An einer Sattelstelle gilt f\u2032(x) = ', 2, ', f\u2033(x) = 0 und f\u2034(x) ', 3, '.'],
+    gaps: ['Wendepunkt', 'waagerechter', '0', '\u2260 0'],
+    words: ['Wendepunkt', 'Hochpunkt', 'waagerechter', 'senkrechter', '0', '\u2260 0'],
+    nachtrag: 'Generalprobe, t = 2: p\u2032(2) = 0, p\u2033(2) = 0, p\u2034(2) = \u22121,6 \u2260 0 \u21d2 Sattelpunkt um Mitternacht. Deshalb fiel der Druck danach weiter.',
+  },
 };

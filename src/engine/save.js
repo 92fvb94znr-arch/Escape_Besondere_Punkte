@@ -37,9 +37,11 @@ export function clear() { const ls = storage(); if (ls) ls.removeItem(KEY); }
 
 // ---- Spielstand-Code ------------------------------------------------------
 // Bits für Fortschritt; Reihenfolge darf sich nie ändern (nur hinten anhängen).
-const BITS = ['R2', 'K1', 'W7', 'doorW8', 'kammer', 'prolog', 'R1', 'strips', 'logbook', 'i3', 'slot', 'R3', 'K2', 'r4s1', 'K3', 'R4'];
+const BITS = ['R2', 'K1', 'W7', 'doorW8', 'kammer', 'prolog', 'R1', 'strips', 'logbook', 'i3', 'slot', 'R3', 'K2', 'r4s1', 'K3', 'R4',
+  'funk', 'r5s1', 'R5', 'i9', 'r6s1', 'r6slot', 'K4', 'r6s2', 'R6', 'K5'];
 const ROOMS = ['wachstube', 'instrumentenkammer', 'funkraum'];
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne 0/O, 1/I
+const N = Math.ceil((26 + 3) / 5);                  // Zeichen für 26 Fortschritts-Bits + 3 Bit Raum (nur erhöhen, nie senken)
 
 function bitsOf(s) {
   const has = {
@@ -48,25 +50,27 @@ function bitsOf(s) {
     R1: !!s.solved.R1, strips: !!s.flags.strips, logbook: !!s.flags.logbook,
     i3: !!s.flags.i3Taken, slot: !!(s.flags.r3 && s.flags.r3.slot), R3: !!s.solved.R3, K2: !!s.cards.K2,
     r4s1: !!(s.flags.r4 && s.flags.r4.step1), K3: !!s.cards.K3, R4: !!s.solved.R4,
+    funk: !!s.flags.funkraum, r5s1: !!(s.flags.r5 && s.flags.r5.s1), R5: !!s.solved.R5, i9: !!s.flags.i9Taken,
+    r6s1: !!(s.flags.r6 && s.flags.r6.s1), r6slot: !!(s.flags.r6 && s.flags.r6.slot), K4: !!s.cards.K4, r6s2: !!(s.flags.r6 && s.flags.r6.s2), R6: !!s.solved.R6, K5: !!s.cards.K5,
   };
   return BITS.reduce((n, b, i) => n | (has[b] ? 1 << i : 0), 0);
 }
 
 export function encode(s) {
   const room = Math.max(0, ROOMS.indexOf(s.room));
-  const value = bitsOf(s) * 8 + room;               // bis 2^20 (vier Zeichen à 5 Bit)
-  const chars = [15, 10, 5, 0].map(sh => ALPHA[Math.floor(value / 2 ** sh) % 32]).join('');
+  const value = bitsOf(s) * 8 + room;               // Länge folgt aus der Zahl der Bits (je Zeichen 5 Bit)
+  const chars = Array.from({ length: N }, (_, i) => ALPHA[Math.floor(value / 2 ** (5 * (N - 1 - i))) % 32]).join('');
   const check = ALPHA[(value * 7 + 13) % 32];
   return `SW-${chars}${check}`;
 }
 
 export function decode(code) {
-  const m = /^\s*SW-?([A-Z2-9]{5})\s*$/i.exec(String(code ?? '').toUpperCase());
+  const m = new RegExp(`^\\s*SW-?([A-Z2-9]{${N + 1}})\\s*$`, 'i').exec(String(code ?? '').toUpperCase());
   if (!m) return null;
   const d = m[1].split('').map(ch => ALPHA.indexOf(ch));
   if (d.some(x => x < 0)) return null;
-  const value = ((d[0] * 32 + d[1]) * 32 + d[2]) * 32 + d[3];
-  if (ALPHA[(value * 7 + 13) % 32] !== m[1][4]) return null;
+  const value = d.slice(0, N).reduce((v, x) => v * 32 + x, 0);
+  if (ALPHA[(value * 7 + 13) % 32] !== m[1][N]) return null;
   const room = ROOMS[value & 7]; if (!room) return null;
   const bits = Math.floor(value / 8);
   const on = name => !!(bits & (1 << BITS.indexOf(name)));
@@ -89,5 +93,15 @@ export function decode(code) {
   if (on('r4s1')) s.flags.r4 = { step1: true };
   if (on('K3')) s.cards.K3 = true;
   if (on('R4')) { s.solved.R4 = true; s.clock = '01:15'; }
+  if (on('funk')) s.flags.funkraum = true;
+  if (on('r5s1')) s.flags.r5 = { s1: true };
+  if (on('R5')) { s.solved.R5 = true; s.answers.richtung = 'π/3'; }
+  if (on('i9')) { s.flags.i9Taken = true; if (!on('r6slot')) s.inventory.push('I9'); }
+  if (on('r6s1')) s.flags.r6 = { s1: true };
+  if (on('r6slot')) s.flags.r6 = { ...(s.flags.r6 || {}), slot: true };
+  if (on('K4')) s.cards.K4 = true;
+  if (on('r6s2')) s.flags.r6 = { ...(s.flags.r6 || {}), s2: true };
+  if (on('R6')) { s.solved.R6 = true; s.clock = '02:30'; s.flags.hatch = true; }
+  if (on('K5')) s.cards.K5 = true;
   return s;
 }

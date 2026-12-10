@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, evaluate, readNumber } from '../src/math/parser.js';
-import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber, checkStreifen, checkR3Marken, checkLochkarte } from '../src/math/validate.js';
-import { generalprobe, heute, streifen, lochkarte } from '../src/math/functions.js';
+import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber, checkStreifen, checkR3Marken, checkLochkarte, checkR5Anwaerter, checkR5Winkel, checkR6Wendestellen, checkSattel } from '../src/math/validate.js';
+import { generalprobe, heute, streifen, lochkarte, peil } from '../src/math/functions.js';
 import { CARDS } from '../src/data/cards.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -94,7 +94,7 @@ test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
   const { newState } = await import('../src/engine/state.js');
   const s = newState(); s.prologSeen = true; s.flags.strips = true; s.solved.R1 = true; s.flags.logbook = true; s.inventory.push('W4'); s.solved.R2 = true; s.cards.K1 = true; s.flags.keyTaken = true; s.inventory.push('W7');
   const code = encode(s);
-  assert.match(code, /^SW-[A-Z2-9]{5}$/);
+  assert.match(code, /^SW-[A-Z2-9]{7}$/);
   const back = decode(code);
   assert.equal(back.solved.R2, true); assert.equal(back.solved.R1, true); assert.equal(back.cards.K1, true); assert.ok(back.inventory.includes('W7')); assert.ok(back.inventory.includes('W4'));
   assert.equal(back.clock, '23:40');
@@ -102,12 +102,17 @@ test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
   assert.equal(decode(code.toLowerCase()).solved.R2, true);
   const bad = code.slice(0, -1) + (code.at(-1) === 'A' ? 'B' : 'A');
   assert.equal(decode(bad), null);
-  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1AB', 'SW-ABCDEF', 'SW-ABCD']) assert.equal(decode(c), null, c);
+  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1ABCD', 'SW-ABCDEFGH', 'SW-ABCDEF']) assert.equal(decode(c), null, c);
   const k = newState(); k.room = 'instrumentenkammer'; Object.assign(k.solved, { R1: true, R2: true, R3: true, R4: true }); Object.assign(k.cards, { K1: true, K2: true, K3: true });
   Object.assign(k.flags, { strips: true, logbook: true, keyTaken: true, doorW8: true, kammer: true, i3Taken: true, r3: { slot: true }, r4: { step1: true } }); k.prologSeen = true; k.inventory = ['W4'];
   const kb = decode(encode(k));
   assert.equal(kb.room, 'instrumentenkammer'); assert.equal(kb.solved.R4, true); assert.equal(kb.cards.K3, true); assert.equal(kb.clock, '01:15');
   assert.ok(!kb.inventory.includes('I3'));
+  const f = newState(); f.room = 'funkraum'; Object.assign(f.solved, { R1: true, R2: true, R3: true, R4: true, R5: true, R6: true });
+  Object.assign(f.cards, { K1: true, K2: true, K3: true, K4: true, K5: true }); f.flags.funkraum = true; f.flags.i9Taken = true; f.flags.r6 = { s1: true, slot: true, s2: true };
+  const fb = decode(encode(f));
+  assert.equal(fb.room, 'funkraum'); assert.equal(fb.solved.R6, true); assert.equal(fb.answers.richtung, 'π/3'); assert.equal(fb.clock, '02:30'); assert.equal(fb.flags.hatch, true);
+  assert.ok(!fb.inventory.includes('I9'));
   const fresh = decode(encode(newState()));
   assert.equal(fresh.solved.R2, undefined);
 });
@@ -160,6 +165,59 @@ test('R4: Lochkarte – Zeilen stimmen mit dem Kriterium überein', () => {
 
 test('Merkkarten 2 und 3: Lückenwörter in der Auswahl', () => {
   for (const id of ['K2', 'K3']) {
+    const c = CARDS[id];
+    assert.deepEqual(checkCard(c, c.gaps), []);
+    for (const g of c.gaps) assert.ok(c.words.includes(g), id + g);
+    assert.equal(c.parts.filter(p => typeof p === 'number').length, c.gaps.length);
+  }
+});
+
+test('R5/R6: Peilfunktion stimmt mit dem Rätselhandbuch', () => {
+  const h = 1e-5, d = (f, x) => (f(x + h) - f(x - h)) / (2 * h);
+  for (const x of [0.3, 1, 2.5, 4, 5.9]) {
+    near(d(peil.S, x), peil.dS(x), 1e-6); near(d(peil.dS, x), peil.ddS(x), 1e-6); near(d(peil.ddS, x), peil.dddS(x), 1e-5);
+  }
+  for (const a of peil.anwaerter) near(peil.dS(a.x), 0, 1e-12);
+  near(peil.ddS(Math.PI / 3), -3 * Math.sqrt(3), 1e-12); near(peil.ddS(Math.PI), 0, 1e-12);
+  near(peil.S(Math.PI / 3), 3 + 3 * Math.sqrt(3) / 2, 1e-12);
+  for (const w of peil.wendestellen) { near(peil.ddS(w.x), 0, 1e-12); assert.equal(w.art, peil.dddS(w.x) > 0 ? 'RL' : 'LR'); }
+  near(peil.dS(Math.PI), 0, 1e-12); near(peil.S(Math.PI), 3, 1e-12);
+  // numerisch: genau vier Nullstellen von S'' mit Vorzeichenwechsel in [0, 2π)
+  let n = 0; for (let i = 0; i < 20000; i++) { const a = i / 20000 * 2 * Math.PI, b = (i + 1) / 20000 * 2 * Math.PI; if (peil.ddS(a) * peil.ddS(b) < 0 || peil.ddS(a) === 0) n++; }
+  assert.equal(n, 4);
+});
+
+test('R5: Anwärter und Peilwinkel', () => {
+  const ok = [{ x: 'pi/3', art: 'HOCH' }, { x: '3,1416', art: 'OFFEN' }, { x: '5pi/3', art: 'TIEF' }];
+  assert.equal(checkR5Anwaerter(ok, peil.anwaerter).ok, true);
+  assert.equal(checkR5Anwaerter([ok[2], ok[0], ok[1]], peil.anwaerter).ok, true);
+  assert.equal(checkR5Anwaerter([{ x: '60', art: 'HOCH' }, { x: '180', art: 'OFFEN' }, { x: '300', art: 'TIEF' }], peil.anwaerter).code, 'grad');
+  assert.equal(checkR5Anwaerter([ok[0], ok[1]], peil.anwaerter).code, 'anzahl');
+  assert.equal(checkR5Anwaerter([ok[0], { x: 'pi', art: 'HOCH' }, ok[2]], peil.anwaerter).code, 'art');
+  assert.equal(checkR5Anwaerter([ok[0], { x: '2', art: 'OFFEN' }, ok[2]], peil.anwaerter).code, 'stelle');
+  assert.equal(checkR5Winkel('pi/3').ok, true); assert.equal(checkR5Winkel('1,05').ok, true); assert.equal(checkR5Winkel('1.047').ok, true);
+  assert.equal(checkR5Winkel('60').code, 'grad'); assert.equal(checkR5Winkel('pi').code, 'sattel');
+  assert.equal(checkR5Winkel('5pi/3').code, 'minimum'); assert.equal(checkR5Winkel('pi/3+2pi').code, 'aussen');
+  assert.equal(checkR5Winkel('1,1').ok, false); assert.equal(checkR5Winkel('').code, 'unlesbar');
+});
+
+test('R6: Wendestellen und Sattelpunkt', () => {
+  const ok = [{ x: '0', art: 'LR' }, { x: '1,82', art: 'RL' }, { x: 'pi', art: 'LR' }, { x: '4,46', art: 'RL' }];
+  assert.equal(checkR6Wendestellen(ok, peil.wendestellen).ok, true);
+  const mit2pi = [{ x: '2pi', art: 'LR' }, ...ok.slice(1)];
+  assert.equal(checkR6Wendestellen(mit2pi, peil.wendestellen).ok, true);
+  assert.equal(checkR6Wendestellen([...ok, { x: '2pi', art: 'LR' }], peil.wendestellen).doppelt, 1);
+  assert.equal(checkR6Wendestellen(ok.slice(0, 3), peil.wendestellen).fehlend, 1);
+  assert.equal(checkR6Wendestellen([{ x: '0', art: 'RL' }, ...ok.slice(1)], peil.wendestellen).artFalsch, 1);
+  assert.equal(checkR6Wendestellen([...ok.slice(0, 3), { x: '4,5', art: 'RL' }], peil.wendestellen).falsch, 1);
+  assert.equal(checkSattel('pi', '3', peil.sattel).ok, true);
+  assert.equal(checkSattel('3,14', '3', peil.sattel).ok, true);
+  assert.equal(checkSattel('pi/3', '5,6', peil.sattel).code, 'stelle');
+  assert.equal(checkSattel('pi', '0', peil.sattel).code, 'wert');
+});
+
+test('Merkkarten 4 und 5', () => {
+  for (const id of ['K4', 'K5']) {
     const c = CARDS[id];
     assert.deepEqual(checkCard(c, c.gaps), []);
     for (const g of c.gaps) assert.ok(c.words.includes(g), id + g);

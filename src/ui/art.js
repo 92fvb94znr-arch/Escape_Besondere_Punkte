@@ -163,6 +163,51 @@ export function kammer(st = { flags: {}, solved: {}, inventory: [] }) {
 </svg>`;
 }
 
+/** Funkraum (Platzhalter für H3) */
+export function funkraum(st = { flags: {}, solved: {} }) {
+  const f = st.flags || {}, sv = st.solved || {};
+  const glow = sv.R5 ? 0.55 : 0.25;
+  return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${defs}
+  <defs><radialGradient id="fk-green" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#4cff8a" stop-opacity="${glow}"/><stop offset="1" stop-color="#4cff8a" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1920" height="1080" fill="#0e0b09"/><rect width="1920" height="760" fill="#17110c"/><rect y="760" width="1920" height="320" fill="url(#a-floor)"/>
+  <rect x="0" y="740" width="1920" height="30" fill="#3a2414"/>
+  <!-- Fenster mit Antennenmast -->
+  <g><rect x="1540" y="140" width="130" height="150" fill="url(#a-sky)" stroke="#4a2f1a" stroke-width="10"/><path d="M1600 290 V170 M1575 190 H1625 M1585 215 H1615" stroke="#c9d6e2" stroke-width="5"/><path d="M1560 160 l20 30 M1630 170 l25 25" stroke="#e6eef6" stroke-width="2" opacity="0.6"/></g>
+  <!-- Funkgeräterack F6 -->
+  <g><rect x="300" y="240" width="320" height="520" rx="8" fill="#5c6064" stroke="#2c2f32" stroke-width="6"/>
+    ${[0,1,2].map(i => `<rect x="320" y="${262 + i * 160}" width="280" height="140" rx="6" fill="#4a4e52" stroke="#2c2f32" stroke-width="4"/><rect x="340" y="${282 + i * 160}" width="160" height="56" rx="6" fill="#2a1a08"/><rect x="346" y="${288 + i * 160}" width="148" height="44" rx="4" fill="#E8A24A" opacity="0.55"/>${[0,1,2].map(k => `<circle cx="${525 + (k % 2) * 40}" cy="${300 + i * 160 + (k > 1 ? 50 : 0)}" r="13" fill="#1d1d1f" stroke="#8a8a8a" stroke-width="2"/>`).join('')}<circle cx="355" cy="${372 + i * 160}" r="6" fill="#C8382E"/>`).join('')}
+    <path d="M630 330 q40 10 36 60" stroke="#1d1d1f" stroke-width="6" fill="none"/><path d="M640 390 q-24 40 6 74 q30 -34 8 -74" fill="#1d1d1f"/>
+    <rect x="320" y="775" width="280" height="80" rx="6" fill="#3d4044" stroke="#2c2f32" stroke-width="4"/><rect x="420" y="808" width="80" height="12" rx="5" fill="#8a8a8a"/>
+    ${f.i9Taken ? '' : ''}</g>
+  <!-- Oszilloskop F5 -->
+  <g><rect x="760" y="320" width="390" height="330" rx="16" fill="#4a4e52" stroke="#2c2f32" stroke-width="6"/>
+    <circle cx="935" cy="480" r="128" fill="#06140c" stroke="#1d1d1f" stroke-width="12"/><circle cx="935" cy="480" r="260" fill="url(#fk-green)"/>
+    ${sv.R6 ? '<path d="M820 480 C860 400 900 400 935 480 S1010 560 1050 480" stroke="#7dffa6" stroke-width="4" fill="none"/>' : sv.R5 ? '<path d="M820 480 C850 420 880 540 910 470 S970 410 1000 520 S1040 450 1050 480" stroke="#7dffa6" stroke-width="3" fill="none" opacity="0.8"/>' : '<path d="M820 480 l8 -14 l6 26 l9 -30 l7 22 l10 -6 l8 18 l9 -26 l8 12 l10 -8 l8 20 l9 -22 l10 16 l8 -8 l9 12 l10 -18 l8 10 l12 -4 l10 12 l12 -8 l8 6" stroke="#7dffa6" stroke-width="2" fill="none" opacity="0.6"/>'}
+    ${[0,1,2].map(i => `<circle cx="1105" cy="${390 + i * 70}" r="17" fill="#1d1d1f" stroke="#8a8a8a" stroke-width="3"/>`).join('')}
+    <rect x="1150" y="420" width="22" height="34" rx="3" fill="url(#a-brass)"/><rect x="1150" y="470" width="22" height="34" rx="3" fill="url(#a-brass)"/>
+    <rect x="1150" y="520" width="22" height="34" rx="3" fill="${f.r6 && f.r6.slot ? '#1F5FA8' : '#1a0f07'}" stroke="url(#a-brass)" stroke-width="3"/></g>
+  <!-- Emailleschild F1 -->
+  <g><rect x="1230" y="222" width="270" height="78" rx="8" fill="#f2efe6" stroke="#2B4A6B" stroke-width="5"/>
+    <text x="1365" y="255" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="17" fill="#C8382E">STATION RECHNET IN 2π</text>
+    <text x="1365" y="282" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="14" fill="#2B4A6B">RECHENGERÄTE UMSTELLEN</text></g>
+  <!-- Handrad F2 -->
+  <g><circle cx="1365" cy="460" r="132" fill="url(#a-brass)"/><circle cx="1365" cy="460" r="104" fill="#151517" stroke="#000" stroke-width="4"/>
+    ${[0,1,2,3,4,5].map(i => `<line x1="1365" y1="460" x2="${1365 + 100 * Math.sin(i * Math.PI / 3 + (sv.R5 ? 1.047 : 0.4))}" y2="${460 - 100 * Math.cos(i * Math.PI / 3 + (sv.R5 ? 1.047 : 0.4))}" stroke="#2c2c30" stroke-width="14"/>`).join('')}
+    <circle cx="1365" cy="460" r="22" fill="url(#a-brass)"/></g>
+  <!-- Zeigerinstrument F3 -->
+  <g><rect x="1285" y="625" width="160" height="110" rx="10" fill="#2c2f32"/><path d="M1305 715 A60 60 0 0 1 1425 715" fill="#efe6d2"/>
+    <line x1="1365" y1="715" x2="${sv.R5 ? 1405 : 1330}" y2="${sv.R5 ? 672 : 678}" stroke="#C8382E" stroke-width="3"/></g>
+  <!-- Leiter und Dachluke F7 -->
+  <g><rect x="1560" y="320" width="12" height="440" fill="#5c5f62"/><rect x="1650" y="320" width="12" height="440" fill="#5c5f62"/>
+    ${Array.from({ length: 8 }, (_, i) => `<rect x="1560" y="${350 + i * 52}" width="102" height="8" fill="#6c7074"/>`).join('')}
+    <rect x="1540" y="296" width="140" height="26" fill="${f.hatch ? '#9fb7cf' : '#2a2a2e'}" stroke="#444" stroke-width="3"/>${f.hatch ? '<path d="M1545 296 l130 -40 v-6 l-130 40z" fill="#3a3a3e"/>' : ''}</g>
+  <!-- Tisch, Morsetaste (Deko) -->
+  <g><rect x="680" y="690" width="560" height="60" fill="#5A3A22"/><rect x="700" y="672" width="90" height="18" rx="4" fill="#2a2a2e"/><rect x="740" y="660" width="40" height="12" rx="4" fill="url(#a-brass)"/>
+    <rect x="1120" y="640" width="14" height="50" fill="#2a2a2e"/><ellipse cx="1127" cy="636" rx="34" ry="12" fill="#2a2a2e"/><circle cx="1127" cy="680" r="140" fill="url(#a-lampglow)" opacity="0.7"/></g>
+  <rect width="1920" height="1080" fill="url(#a-vignette)"/>
+</svg>`;
+}
+
 /** Schlüssel am Haken (für den Fall, dass O1 als Bild vorliegt) */
 export function keyOnHook() {
   return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}<g><circle cx="1315" cy="520" r="6" fill="url(#a-brass)"/><path d="M1315 526 v60" stroke="url(#a-brass)" stroke-width="9"/><path d="M1315 586 h18 M1315 572 h12" stroke="url(#a-brass)" stroke-width="7"/><circle cx="1315" cy="520" r="20" fill="none" stroke="url(#a-brass)" stroke-width="7"/><rect x="1290" y="600" width="50" height="26" rx="5" fill="#B08D57"/></g></svg>`;

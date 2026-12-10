@@ -46,3 +46,17 @@ export const lochkarte = [
   { reihe: 'f(t) = t⁴', anw: 0, f2: t => 12 * t * t, loes: 'OFFEN' },
   { reihe: 'f(t) = t³ − 3t', anw: -1, f2: t => 6 * t, loes: 'HOCH' },
 ];
+
+/** R5/R6 – Peilsignal, x Drehwinkel im Bogenmaß, eine Umdrehung 0 … 2π */
+const AC = Math.acos(-1 / 4);
+export const peil = {
+  S: x => 2 * Math.sin(x) + Math.sin(2 * x) + 3,
+  dS: x => 2 * Math.cos(x) + 2 * Math.cos(2 * x),
+  ddS: x => -2 * Math.sin(x) - 4 * Math.sin(2 * x),
+  dddS: x => -2 * Math.cos(x) - 8 * Math.cos(2 * x),
+  term: 'S(x) = 2 sin x + sin(2x) + 3',
+  anwaerter: [{ x: Math.PI / 3, art: 'HOCH' }, { x: Math.PI, art: 'OFFEN' }, { x: 5 * Math.PI / 3, art: 'TIEF' }],
+  peilwinkel: Math.PI / 3,
+  wendestellen: [{ x: 0, art: 'LR' }, { x: AC, art: 'RL' }, { x: Math.PI, art: 'LR' }, { x: 2 * Math.PI - AC, art: 'RL' }],
+  sattel: { x: Math.PI, y: 3 },
+};

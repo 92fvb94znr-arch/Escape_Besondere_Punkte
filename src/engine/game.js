@@ -13,18 +13,22 @@ import { renderR1 } from '../puzzles/r1-streifen.js';
 import { renderR2 } from '../puzzles/r2-zeitschloss.js';
 import { renderR3 } from '../puzzles/r3-getriebe.js';
 import { renderR4 } from '../puzzles/r4-lochkarte.js';
+import { renderR5 } from '../puzzles/r5-peilung.js';
+import { renderR6 } from '../puzzles/r6-signalflanke.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const PUZZLES = {
   R1: { render: renderR1, title: () => T.R1.titel }, R2: { render: renderR2, title: () => T.R2.titel },
   R3: { render: renderR3, title: () => T.R3.titel }, R4: { render: renderR4, title: () => T.R4.titel },
+  R5: { render: renderR5, title: () => T.R5.titel }, R6: { render: renderR6, title: () => T.R6.titel },
 };
 // Merkkarten werden verfügbar, sobald das zugehörige Rätsel (bzw. der Teilschritt) erreicht ist
-const CARD_ORDER = [['K1', s => s.solved.R2], ['K2', s => s.solved.R3], ['K3', s => s.flags.r4 && s.flags.r4.step1]];
+const CARD_ORDER = [['K1', s => s.solved.R2], ['K2', s => s.solved.R3], ['K3', s => s.flags.r4 && s.flags.r4.step1], ['K4', s => s.flags.r6 && s.flags.r6.slot], ['K5', s => s.solved.R6]];
 const ITEMS = {
   W4: { name: 'Stationslogbuch', icon: 'logbook' },
   W7: { name: 'Schlüssel „INSTR.“', icon: 'key' },
   I3: { name: 'Steigungswerk', icon: 'gear' },
+  I9: { name: 'Steigungswerk (blau)', icon: 'gearBlue' },
 };
 
 export const game = {
@@ -138,7 +142,7 @@ export const game = {
     svg.innerHTML = '';
     for (const o of room.objects) {
       if (o.when && !o.when(s)) continue;
-      const name = T.objekte[o.label || o.id] || T.I[o.id];
+      const name = T.objekte[o.label || o.id] || T.I[o.id] || T.F[o.id];
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
       p.setAttribute('points', o.points.map(q => q.join(',')).join(' '));
       p.setAttribute('class', 'hotspot'); p.setAttribute('tabindex', '0');
@@ -179,6 +183,7 @@ export const game = {
     const sel = s.selected;
     if (sel) { // Gegenstand benutzen
       if (id === 'I1' && sel === 'I3' && !s.solved.R3) return this.showPuzzle('R3'); // Auswahl bleibt für den Schlitz
+      if (id === 'F5' && sel === 'I9' && s.solved.R5 && !s.solved.R6) return this.showPuzzle('R6');
       store.set(st => { st.selected = null; });
       if (id === 'W8' && sel === 'W7') return this.openDoor();
       this.toast(T.W8_falscherGegenstand); this.sfx('wrong'); return;
@@ -223,6 +228,21 @@ export const game = {
         if (s.solved.R4) return this.goRoom('funkraum');
         this.sfx('select'); return this.toast(T.I7_zu);
       case 'I8': return this.showInfo(T.I.I8, T.I8_info);
+      // Funkraum
+      case 'F1': return this.showInfo(T.F.F1, T.F1_info);
+      case 'F2': return s.solved.R5 ? this.toast('Die Antenne steht auf π/3, der stärksten Peilung.') : this.showPuzzle('R5');
+      case 'F3': return this.toast(T.F3_info);
+      case 'F4':
+        if (s.flags.i9Taken) return this.toast(T.F4_leer);
+        store.set(st => { st.flags.i9Taken = true; st.inventory.push('I9'); });
+        this.sfx('pickup'); this.toast(T.F4_nimm); this.renderRoom(); return;
+      case 'F5':
+        if (!s.solved.R5) { this.sfx('select'); return this.toast(T.F5_vorher); }
+        return s.solved.R6 ? this.toast('Das Signal steht still und klar.') : this.showPuzzle('R6');
+      case 'F6': return this.toast(s.solved.R6 ? T.F6_nachher : T.F6_vorher);
+      case 'F7':
+        if (s.flags.hatch) return this.goRoom('plattform');
+        this.sfx('select'); return this.toast(T.F7_zu);
     }
   },
 
@@ -232,13 +252,15 @@ export const game = {
   },
 
   goRoom(id) {
-    if (id === 'funkraum') { // folgt in Abschnitt A3
-      return this.showInfo(T.funkraum_titel, T.funkraum_vorschau, [{ label: 'Zurück in die Kammer', fn: () => {} }]);
+    if (id === 'plattform') { // folgt in Abschnitt A4
+      return this.showInfo(T.plattform_titel, T.plattform_vorschau, [{ label: 'Zurück in den Funkraum', fn: () => {} }]);
     }
     const f = $('#fade'); f.classList.add('on');
     setTimeout(() => {
-      store.set(st => { st.room = id; if (id === 'instrumentenkammer') st.flags.kammer = true; });
+      const first = id === 'funkraum' && !store.s.flags.funkraum;
+      store.set(st => { st.room = id; if (id === 'instrumentenkammer') st.flags.kammer = true; if (id === 'funkraum') st.flags.funkraum = true; });
       this.renderRoom(); f.classList.remove('on');
+      if (first) setTimeout(() => this.subtitles(T.V4, 'Dr. Brandt (Funk)', 'V4'), 900); // Bogenmaß-Hinweis beim ersten Betreten
     }, 900);
   },
 
@@ -277,6 +299,19 @@ export const game = {
       this.sfx('right'); AUDIO.sfx('ratchet');
       this.renderRoom();
       this.cardAvailable('K2');
+    }
+    if (id === 'R5') {
+      store.set(st => { st.solved.R5 = true; st.answers.richtung = 'π/3'; });
+      this.sfx('right'); AUDIO.gust();
+      setTimeout(() => { this.closePanel(); this.renderRoom(); this.toast('Angabe 3 für die Sturmwarnung: Richtung π/3. Im Notizbuch eingetragen.', 6000); }, 3000);
+    }
+    if (id === 'R6') {
+      store.set(st => { st.solved.R6 = true; st.clock = '02:30'; st.flags.hatch = true; });
+      this.sfx('right');
+      setTimeout(() => {
+        this.closePanel(); this.renderRoom(); this.cardAvailable('K5');
+        setTimeout(() => this.subtitles(T.V5, 'Dr. Brandt (Funk, klar)', 'V5'), 800);
+      }, 2600);
     }
     if (id === 'R4') {
       store.set(st => { st.solved.R4 = true; st.clock = '01:15'; });
@@ -386,6 +421,8 @@ export const game = {
     if (store.s.room === 'wachstube' && !store.s.solved.R2) return 'R2';
     if (store.s.room === 'instrumentenkammer' && !store.s.solved.R3) return 'R3';
     if (store.s.room === 'instrumentenkammer' && !store.s.solved.R4) return 'R4';
+    if (store.s.room === 'funkraum' && !store.s.solved.R5) return 'R5';
+    if (store.s.room === 'funkraum' && !store.s.solved.R6) return 'R6';
     return null;
   },
 
@@ -455,7 +492,7 @@ export const game = {
     const tabs = `<div class="cardtabs">${available.map(k => `<button class="ctab ${k === id ? 'on' : ''}" data-k="${k}">Merkkarte ${k.slice(1)} ${s.cards[k] ? '✓' : '✎'}</button>`).join('')}</div>`;
     const bindTabs = () => page.querySelectorAll('.ctab').forEach(b => b.addEventListener('click', () => this.renderCards(page, b.dataset.k)));
     if (s.cards[id]) {
-      page.innerHTML = `${tabs}<h3>Merkkarte ${nr} · ${card.title}</h3><p class="cardtext done">${card.parts.map(p => typeof p === 'number' ? `<b class="filled">${card.gaps[p]}</b>` : p).join('')}</p><p class="tiny">✓ eingeheftet</p>`;
+      page.innerHTML = `${tabs}<h3>Merkkarte ${nr} · ${card.title}</h3><p class="cardtext done">${card.parts.map(p => typeof p === 'number' ? `<b class="filled">${card.gaps[p]}</b>` : p).join('')}</p>${card.nachtrag ? `<p class="hand nachtrag">${card.nachtrag}</p>` : ''}<p class="tiny">✓ eingeheftet</p>`;
       bindTabs(); return;
     }
     const draft = s.cardDraft[id] || Array(card.gaps.length).fill(null);
@@ -493,6 +530,7 @@ function fmt(sec) { const m = Math.floor(sec / 60), s = Math.round(sec % 60); re
 function icon(kind) {
   if (kind === 'logbook') return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="8" width="40" height="50" rx="3" fill="#2f5a3a" stroke="#173322" stroke-width="3"/><rect x="18" y="14" width="28" height="10" fill="#efe6d2"/><path d="M12 14h-4M12 26h-4M12 38h-4M12 50h-4" stroke="#B08D57" stroke-width="3"/></svg>`;
   if (kind === 'key') return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="20" cy="22" r="11" fill="none" stroke="#B08D57" stroke-width="6"/><path d="M28 30 L50 52 M42 44 l6 -6 M48 50 l5 -5" stroke="#B08D57" stroke-width="6" stroke-linecap="round"/></svg>`;
+  if (kind === 'gearBlue') return icon('gear').replace('#efe6d2', '#9cc6ff');
   if (kind === 'gear') return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="44" height="36" rx="5" fill="#B08D57" stroke="#5f4727" stroke-width="3"/><circle cx="32" cy="32" r="11" fill="#efe6d2" stroke="#5f4727" stroke-width="3"/><circle cx="32" cy="32" r="4" fill="#5f4727"/>${[0, 60, 120, 180, 240, 300].map(a => `<rect x="30" y="18" width="4" height="6" fill="#5f4727" transform="rotate(${a} 32 32)"/>`).join('')}</svg>`;
   return '';
 }

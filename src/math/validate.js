@@ -1,6 +1,7 @@
 // Prüfregeln. Jede Regel liefert { ok, code } zurück.
 // code benennt eine bekannte Falscheingabe, damit die passende Rückmeldung erscheint.
 import { parse, evaluate, readNumber } from './parser.js';
+const TAU = 2 * Math.PI;
 
 export function checkNumber(input, target, tol) {
   const v = readNumber(input);
@@ -68,4 +69,61 @@ export function checkLochkarte(karte, zeilen) {
   if (karte.length !== zeilen.length || karte.some(v => !v)) return { ok: false, code: 'unvollstaendig' };
   const falsch = zeilen.map((z, i) => karte[i] !== z.loes ? i : -1).filter(i => i >= 0);
   return { ok: falsch.length === 0, wrong: falsch.length, code: falsch.length === 1 && falsch[0] === 4 && karte[4] === 'TIEF' ? 'zeile5' : undefined };
+}
+
+const isGrad = v => [60, 180, 300].some(g => Math.abs(v - g) < 0.6);
+
+/** R5 Schritt 1: genau drei Anwärter einer Umdrehung mit Einordnung */
+export function checkR5Anwaerter(eintraege, soll, tol = 0.01) {
+  const vals = eintraege.map(e => ({ v: readNumber(e.x), art: e.art }));
+  if (vals.some(e => e.v === null)) return { ok: false, code: 'unlesbar' };
+  if (vals.some(e => isGrad(e.v))) return { ok: false, code: 'grad' };
+  if (vals.length !== soll.length) return { ok: false, code: 'anzahl' };
+  if (vals.some(e => e.v < -tol || e.v >= TAU - tol)) return { ok: false, code: 'umdrehung' };
+  const used = new Set(); let artFalsch = 0;
+  for (const e of vals) {
+    const i = soll.findIndex((z, k) => !used.has(k) && Math.abs(z.x - e.v) <= tol);
+    if (i < 0) return { ok: false, code: 'stelle' };
+    used.add(i); if (soll[i].art !== e.art) artFalsch++;
+  }
+  if (artFalsch) return { ok: false, code: 'art', wrong: artFalsch };
+  return { ok: true };
+}
+
+/** R5 Schritt 2: Peilwinkel */
+export function checkR5Winkel(input, soll = Math.PI / 3, tol = 0.01) {
+  const v = readNumber(input);
+  if (v === null) return { ok: false, code: 'unlesbar' };
+  if (isGrad(v)) return { ok: false, code: 'grad' };
+  if (Math.abs(v - soll) <= tol) return { ok: true };
+  const m = ((v % TAU) + TAU) % TAU;
+  if (Math.abs(m - soll) <= tol) return { ok: false, code: 'aussen' };
+  if (Math.abs(m - Math.PI) <= tol) return { ok: false, code: 'sattel' };
+  if (Math.abs(m - 5 * Math.PI / 3) <= tol) return { ok: false, code: 'minimum' };
+  return { ok: false, code: 'falsch' };
+}
+
+/** R6 Schritt 2: Wendestellen einer Umdrehung (0 und 2π gelten als dieselbe Stelle) */
+export function checkR6Wendestellen(eintraege, soll, tol = 0.02) {
+  const vals = eintraege.map(e => ({ v: readNumber(e.x), art: e.art }));
+  if (vals.some(e => e.v === null)) return { ok: false, code: 'unlesbar' };
+  const used = new Set(); let richtig = 0, artFalsch = 0, falsch = 0, doppelt = 0;
+  for (const e of vals) {
+    const m = Math.abs(e.v - TAU) <= tol ? 0 : e.v;
+    const i = soll.findIndex(z => Math.abs(z.x - m) <= tol);
+    if (i < 0) { falsch++; continue; }
+    if (used.has(i)) { doppelt++; continue; }
+    used.add(i); richtig++; if (soll[i].art !== e.art) artFalsch++;
+  }
+  const ok = richtig === soll.length && !falsch && !doppelt && !artFalsch;
+  return { ok, richtig, falsch, doppelt, artFalsch, fehlend: soll.length - richtig };
+}
+
+/** R6 Schritt 3: Sattelpunkt */
+export function checkSattel(xIn, yIn, soll, tolX = 0.02, tolY = 0.01) {
+  const x = readNumber(xIn), y = readNumber(yIn);
+  if (x === null || y === null) return { ok: false, code: 'unlesbar' };
+  if (Math.abs(x - soll.x) > tolX) return { ok: false, code: 'stelle' };
+  if (Math.abs(y - soll.y) > tolY) return { ok: false, code: 'wert' };
+  return { ok: true };
 }
