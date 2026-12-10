@@ -17,6 +17,7 @@ export function unlock() {
 export function setVolumes(s) {
   Object.assign(settings, s);
   for (const b of Object.keys(buses)) buses[b].gain.value = settings[b];
+  if (voiceEl) voiceEl.volume = Math.min(1, settings.voice);
 }
 
 function noiseBuffer(seconds = 2) {
@@ -101,10 +102,33 @@ export function sfx(name) {
   }
 }
 
-/** Sprachaufnahme abspielen, wenn vorhanden; sonst nur Funkrauschen (Untertitel übernimmt). */
+// ---- Sprachaufnahmen (Funksprüche V1 … V15) über ein <audio>-Element:
+// läuft auch per Doppelklick (file://). Unter http(s) wird die Datei vorab als Ganzes
+// geladen (Blob), damit der Service Worker sie für den Offline-Betrieb speichert.
+let voiceEl = null;
+const blobUrls = {};
+const isHttp = () => /^https?:$/.test(location.protocol);
+function srcFor(id) { return blobUrls[id] || `assets/audio/${id}.mp3`; }
+export function preloadVoices() {
+  if (!isHttp()) return;
+  for (const id of AUDIO_FILES) {
+    if (!/^V\d+$/.test(id) || blobUrls[id]) continue;
+    blobUrls[id] = null;
+    fetch(`assets/audio/${id}.mp3`).then(r => r.ok ? r.blob() : Promise.reject())
+      .then(b => { blobUrls[id] = URL.createObjectURL(b); }).catch(() => { delete blobUrls[id]; });
+  }
+}
+export function hasVoice(id) { return AUDIO_FILES.includes(id); }
+export function stopVoice() { if (voiceEl) { voiceEl.pause(); voiceEl.onended = voiceEl.ontimeupdate = voiceEl.onerror = null; voiceEl = null; } }
+/** Spielt die Aufnahme ab und gibt das Audio-Element zurück (oder null: nur Funkrauschen). */
 export function voice(id) {
-  if (!ctx) return;
-  if (!tryFile(id, 'voice')) burst(0.35, 2600, 0.4, 0.15, 'voice');
+  stopVoice();
+  if (ctx) burst(0.3, 2600, 0.4, 0.12, 'voice');
+  if (!hasVoice(id) || settings.voice <= 0) return null;
+  const a = new Audio(srcFor(id));
+  a.volume = Math.min(1, settings.voice);
+  voiceEl = a;
+  return a;
 }
 
 export function tick() { if (ctx && !reduced()) burst(0.015, 4000, 3, 0.04); }

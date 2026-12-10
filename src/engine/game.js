@@ -8,7 +8,7 @@ import { T } from '../data/texts.js';
 import { CARDS } from '../data/cards.js';
 import { checkCard } from '../math/validate.js';
 import * as ART from '../ui/art.js';
-import { IMAGE_FILES } from '../data/assets.js';
+import { IMAGE_FILES, VOICE_TIMING } from '../data/assets.js';
 import { renderR1 } from '../puzzles/r1-streifen.js';
 import { renderR2 } from '../puzzles/r2-zeitschloss.js';
 import { renderR3 } from '../puzzles/r3-getriebe.js';
@@ -137,7 +137,7 @@ export const game = {
   },
 
   begin(state) {
-    AUDIO.unlock();
+    AUDIO.unlock(); AUDIO.preloadVoices();
     store.replace(state);
     AUDIO.setVolumes(state.settings);
     $('#start').hidden = true;
@@ -504,18 +504,40 @@ export const game = {
   },
 
   subtitles(lines, speaker, voiceId, done) {
-    const box = $('#subtitle'); let i = 0;
-    AUDIO.voice(voiceId);
-    const show = () => {
-      if (i >= lines.length) { box.hidden = true; box.onclick = null; done?.(); return; }
+    const box = $('#subtitle'); let i = 0, finished = false;
+    const marks = VOICE_TIMING[voiceId];           // Zeilenanfänge in Sekunden (aus den Wortzeiten der Aufnahme)
+    const a = marks ? AUDIO.voice(voiceId) : (AUDIO.voice(null), null);
+    let synced = false;                            // true, solange die Aufnahme die Zeilen weiterschaltet
+    const end = () => { if (finished) return; finished = true; clearTimeout(this._sub); AUDIO.stopVoice(); box.hidden = true; box.onclick = null; done?.(); };
+    const render = () => {
       box.hidden = false;
       box.innerHTML = `<span class="speaker">${speaker}</span><span class="line">${lines[i]}</span><span class="more">▸ tippen</span>`;
-      AUDIO.sfx('radio');
-      const ms = Math.max(3500, lines[i].length * 60);
-      clearTimeout(this._sub); this._sub = setTimeout(() => { i++; show(); }, ms);
     };
-    box.onclick = () => { clearTimeout(this._sub); i++; show(); };
-    show();
+    const timed = () => {                          // ohne Aufnahme bzw. nach ihrem Ende: Zeit nach Textlänge
+      clearTimeout(this._sub);
+      if (i >= lines.length) return end();
+      render(); AUDIO.sfx('radio');
+      this._sub = setTimeout(() => { i++; timed(); }, Math.max(3500, lines[i].length * 60));
+    };
+    const toTimed = () => { if (!synced) return; synced = false; if (a) { a.ontimeupdate = a.onended = a.onerror = null; } i++; timed(); };
+    if (a) {
+      synced = true; render();
+      a.ontimeupdate = () => {
+        while (synced && i + 1 < marks.length && a.currentTime >= marks[i + 1] - 0.05) { i++; render(); }
+      };
+      a.onended = () => { if (synced) { synced = false; i = Math.max(i, marks.length - 1); clearTimeout(this._sub); this._sub = setTimeout(() => { i++; timed(); }, 900); } };
+      a.onerror = () => { if (synced) { synced = false; timed(); } };
+      a.play().catch(() => { if (synced) { synced = false; timed(); } });   // Autoplay gesperrt: Untertitel wie bisher
+    } else timed();
+    box.onclick = () => {
+      if (finished) return;
+      if (synced && a) {
+        if (i + 1 < marks.length) { i++; a.currentTime = marks[i]; render(); }
+        else { a.pause(); toTimed(); }
+        return;
+      }
+      clearTimeout(this._sub); i++; timed();
+    };
   },
 
   // ---------------------------------------------------------------- HUD
@@ -579,7 +601,7 @@ export const game = {
       box.innerHTML = `<div class="radio-card paper"><h3>Funkgerät · ${T[pid].titel}</h3><ol>${taken || '<li class="none">Noch kein Hinweis angefordert.</li>'}</ol>${action}<button class="linklike" id="radio-close">Schließen</button></div>`;
       $('#take-hint', box)?.addEventListener('click', () => {
         store.set(s => takeHint(s, pid)); AUDIO.sfx('radio');
-        if (store.s.hints[pid].level === 1) AUDIO.voice(`V9`);
+        if (store.s.hints[pid].level === 1 && /^R[1-7]$/.test(pid)) { const v = AUDIO.voice(`V${8 + Number(pid.slice(1))}`); v?.play().catch(() => {}); }
         render();
       });
       $('#radio-close', box).addEventListener('click', () => { box.hidden = true; this.refreshHintPanel = null; });

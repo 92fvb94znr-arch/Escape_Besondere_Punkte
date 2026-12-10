@@ -1,6 +1,6 @@
 // Service Worker: speichert das gebündelte Spiel beim ersten Aufruf, damit es offline weiterläuft.
-const CACHE = 'sturmwarnung-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'sturmwarnung-v2';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', /*MEDIA*/];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
