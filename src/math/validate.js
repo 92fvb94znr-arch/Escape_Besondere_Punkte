@@ -127,3 +127,40 @@ export function checkSattel(xIn, yIn, soll, tolX = 0.02, tolY = 0.01) {
   if (Math.abs(y - soll.y) > tolY) return { ok: false, code: 'wert' };
   return { ok: true };
 }
+
+/** R7: Messprotokoll. Liefert den ersten Fehler (in Reihenfolge des Protokolls) oder ok. */
+export function checkR7(form, w) {
+  const num = x => readNumber(x);
+  // 1. Anwärter
+  const anw = (form.anw || []).filter(a => String(a.x ?? '').trim() !== '');
+  if (anw.some(a => num(a.x) === null)) return { ok: false, code: 'unlesbar', teil: 1 };
+  if (anw.length !== w.anwaerter.length) return { ok: false, code: 'anzahl', teil: 1 };
+  const used = new Set();
+  for (const a of anw) {
+    const i = w.anwaerter.findIndex((z, k) => !used.has(k) && Math.abs(z.x - num(a.x)) <= 0.02);
+    if (i < 0) return { ok: false, code: 'anwStelle', teil: 1 };
+    used.add(i); if (w.anwaerter[i].art !== a.art) return { ok: false, code: 'anwArt', teil: 1 };
+  }
+  // 2. Sturmspitze
+  const t = num(form.spitzeT), v = num(form.spitzeV), uhr = readTime(form.spitzeUhr);
+  if (t === null) return { ok: false, code: 'unlesbar', teil: 2 };
+  if (Math.abs(t - w.spitze.t) > 0.02) return { ok: false, code: 'spitzeT', teil: 2 };
+  if (v === null) return { ok: false, code: 'ohneWert', teil: 2 };
+  if (Math.abs(v - w.spitze.v) > 0.2) return { ok: false, code: 'spitzeV', teil: 2 };
+  if (uhr === null) return { ok: false, code: 'uhrUnlesbar', teil: 2 };
+  if (Math.abs(uhr - 4 * 60) <= 5) return { ok: false, code: 'bezug', teil: 2 };
+  if (Math.abs(uhr - w.spitze.uhr) > 5) return { ok: false, code: 'spitzeUhr', teil: 2 };
+  // 3. Wendestellen und stärkste Zunahme
+  const ws = (form.ws || []).filter(x => String(x ?? '').trim() !== '').map(num);
+  if (ws.some(x => x === null)) return { ok: false, code: 'unlesbar', teil: 3 };
+  if (ws.length !== 2 || !w.wendestellen.every(z => ws.some(x => Math.abs(x - z) <= 0.02))) return { ok: false, code: 'wendestellen', teil: 3 };
+  const zt = num(form.zunahmeT);
+  if (zt === null) return { ok: false, code: 'unlesbar', teil: 3 };
+  if (Math.abs(zt - w.wendestellen[1]) <= 0.02) return { ok: false, code: 'abnahme', teil: 3 };
+  if (Math.abs(zt - w.zunahme.t) > 0.02) return { ok: false, code: 'zunahmeT', teil: 3 };
+  const zu = readTime(form.zunahmeUhr);
+  if (zu === null) return { ok: false, code: 'uhrUnlesbar', teil: 3 };
+  if (Math.abs(zu - (6 * 60 + 17)) <= 1) return { ok: false, code: 'dezimal', teil: 3 };
+  if (Math.abs(zu - w.zunahme.uhr) > 5) return { ok: false, code: 'zunahmeUhr', teil: 3 };
+  return { ok: true };
+}

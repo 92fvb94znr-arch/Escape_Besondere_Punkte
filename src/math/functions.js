@@ -60,3 +60,17 @@ export const peil = {
   wendestellen: [{ x: 0, art: 'LR' }, { x: AC, art: 'RL' }, { x: Math.PI, art: 'LR' }, { x: 2 * Math.PI - AC, art: 'RL' }],
   sattel: { x: Math.PI, y: 3 },
 };
+
+/** R7 – Windprognose, t in Stunden nach 05:00 Uhr, v in km/h */
+export const wind = {
+  v: t => 60 * t * t * Math.exp(-0.5 * t),
+  dv: t => -30 * t * (t - 4) * Math.exp(-0.5 * t),
+  ddv: t => 15 * (t * t - 8 * t + 8) * Math.exp(-0.5 * t),
+  dddv: t => -7.5 * (t * t - 12 * t + 24) * Math.exp(-0.5 * t),
+  term: 'v(t) = 60t² · e^(−0,5t)',
+  startHour: 5,
+  anwaerter: [{ x: 0, art: 'TIEF' }, { x: 4, art: 'HOCH' }],
+  spitze: { t: 4, v: 960 * Math.exp(-2), uhr: 9 * 60 },
+  wendestellen: [4 - 2 * Math.SQRT2, 4 + 2 * Math.SQRT2],
+  zunahme: { t: 4 - 2 * Math.SQRT2, uhr: 6 * 60 + 10 },
+};

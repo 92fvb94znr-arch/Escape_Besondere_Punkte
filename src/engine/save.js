@@ -38,10 +38,11 @@ export function clear() { const ls = storage(); if (ls) ls.removeItem(KEY); }
 // ---- Spielstand-Code ------------------------------------------------------
 // Bits für Fortschritt; Reihenfolge darf sich nie ändern (nur hinten anhängen).
 const BITS = ['R2', 'K1', 'W7', 'doorW8', 'kammer', 'prolog', 'R1', 'strips', 'logbook', 'i3', 'slot', 'R3', 'K2', 'r4s1', 'K3', 'R4',
-  'funk', 'r5s1', 'R5', 'i9', 'r6s1', 'r6slot', 'K4', 'r6s2', 'R6', 'K5'];
-const ROOMS = ['wachstube', 'instrumentenkammer', 'funkraum'];
+  'funk', 'r5s1', 'R5', 'i9', 'r6s1', 'r6slot', 'K4', 'r6s2', 'R6', 'K5',
+  'platt', 'v6', 'R7', 'm4', 'doorM5'];
+const ROOMS = ['wachstube', 'instrumentenkammer', 'funkraum', 'plattform', 'turm'];
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne 0/O, 1/I
-const N = Math.ceil((26 + 3) / 5);                  // Zeichen für 26 Fortschritts-Bits + 3 Bit Raum (nur erhöhen, nie senken)
+const N = Math.ceil((31 + 3) / 5);                  // Zeichen für 31 Fortschritts-Bits + 3 Bit Raum
 
 function bitsOf(s) {
   const has = {
@@ -52,6 +53,7 @@ function bitsOf(s) {
     r4s1: !!(s.flags.r4 && s.flags.r4.step1), K3: !!s.cards.K3, R4: !!s.solved.R4,
     funk: !!s.flags.funkraum, r5s1: !!(s.flags.r5 && s.flags.r5.s1), R5: !!s.solved.R5, i9: !!s.flags.i9Taken,
     r6s1: !!(s.flags.r6 && s.flags.r6.s1), r6slot: !!(s.flags.r6 && s.flags.r6.slot), K4: !!s.cards.K4, r6s2: !!(s.flags.r6 && s.flags.r6.s2), R6: !!s.solved.R6, K5: !!s.cards.K5,
+    platt: !!s.flags.plattform, v6: !!s.flags.v6, R7: !!s.solved.R7, m4: !!s.flags.m4Taken, doorM5: !!s.flags.doorM5,
   };
   return BITS.reduce((n, b, i) => n | (has[b] ? 1 << i : 0), 0);
 }
@@ -103,5 +105,10 @@ export function decode(code) {
   if (on('r6s2')) s.flags.r6 = { ...(s.flags.r6 || {}), s2: true };
   if (on('R6')) { s.solved.R6 = true; s.clock = '02:30'; s.flags.hatch = true; }
   if (on('K5')) s.cards.K5 = true;
+  if (on('platt')) s.flags.plattform = true;
+  if (on('v6')) s.flags.v6 = true;
+  if (on('R7')) { s.solved.R7 = true; s.clock = '03:45'; s.answers.sturmspitze = '09:00 Uhr, 129,9 km/h'; }
+  if (on('m4')) { s.flags.m4Taken = true; if (!on('doorM5')) s.inventory.push('M4'); }
+  if (on('doorM5')) s.flags.doorM5 = true;
   return s;
 }

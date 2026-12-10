@@ -208,6 +208,42 @@ export function funkraum(st = { flags: {}, solved: {} }) {
 </svg>`;
 }
 
+/** Messplattform (Platzhalter für H4) */
+export function plattform(st = { flags: {}, solved: {} }) {
+  const f = st.flags || {}, sv = st.solved || {};
+  return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${defs}
+  <defs><linearGradient id="pf-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1622"/><stop offset="0.7" stop-color="#2B4A6B"/><stop offset="1" stop-color="#4b6d8f"/></linearGradient></defs>
+  <rect width="1920" height="1080" fill="url(#pf-sky)"/>
+  <path d="M0 560 L300 430 L520 500 L760 380 L1000 470 L1250 360 L1500 450 L1920 380 V700 H0Z" fill="#1d2f42"/>
+  <!-- Tal mit Dorf und Seilbahn -->
+  <g opacity="0.9">${[[560,640],[600,655],[640,648],[700,660],[750,650],[820,662]].map(([x,y]) => `<rect x="${x}" y="${y}" width="6" height="5" fill="#E8A24A"/>`).join('')}
+    <path d="M880 650 L1180 470" stroke="#0b1622" stroke-width="2"/><rect x="1170" y="458" width="26" height="18" fill="#0b1622"/><rect x="1176" y="463" width="5" height="4" fill="#E8A24A"/></g>
+  <!-- Turm mit Steg (M5) -->
+  <g><rect x="1250" y="300" width="160" height="360" fill="#3a3a40"/><path d="M1240 300 L1330 240 L1420 300Z" fill="#2a2a2e"/><rect x="1300" y="330" width="60" height="50" fill="${sv.R7 ? '#C8382E' : '#11161c'}" opacity="${sv.R7 ? 0.4 : 1}"/>
+    <rect x="1300" y="520" width="60" height="140" fill="${f.doorM5 ? '#E8A24A' : '#1a1a1e'}" stroke="#555" stroke-width="4" opacity="${f.doorM5 ? 0.85 : 1}"/>
+    <path d="M1000 760 L1300 660 L1360 660 L1070 780Z" fill="#7d8a96"/><path d="M1010 740 L1305 640 M1070 760 L1360 650" stroke="#9aa6b2" stroke-width="3"/></g>
+  <!-- Flachdach mit Geländer -->
+  <path d="M0 760 H1920 V1080 H0Z" fill="#c9d4de"/><path d="M0 760 H1920 V790 H0Z" fill="#e6eef5"/>
+  ${Array.from({ length: 20 }, (_, i) => `<rect x="${i * 100}" y="700" width="8" height="70" fill="#5c646c"/>`).join('')}<rect x="0" y="700" width="1920" height="8" fill="#5c646c"/>
+  <!-- Wetterhütte M2 -->
+  <g><rect x="330" y="420" width="300" height="300" fill="#eef1f3" stroke="#9aa6b2" stroke-width="5"/>${Array.from({ length: 12 }, (_, i) => `<path d="M340 ${440 + i * 22} H620" stroke="#c1ccd6" stroke-width="5"/>`).join('')}
+    <path d="M310 420 L480 360 L650 420Z" fill="#dfe6ec" stroke="#9aa6b2" stroke-width="5"/><rect x="360" y="720" width="14" height="60" fill="#9aa6b2"/><rect x="586" y="720" width="14" height="60" fill="#9aa6b2"/>
+    <path d="M480 430 V710" stroke="#9aa6b2" stroke-width="4"/><rect x="484" y="440" width="${f.r7open ? 0 : 6}" height="260" fill="#1a2430" opacity="0.6"/>
+    <circle cx="660" cy="470" r="14" fill="#E8A24A"/><circle cx="660" cy="470" r="120" fill="url(#a-lampglow)"/>
+    <!-- Protokollkasten M3 -->
+    <rect x="650" y="560" width="70" height="90" rx="6" fill="#6e7882" stroke="#3a3f44" stroke-width="4"/>${sv.R7 ? '<path d="M650 560 L620 540 V630 L650 650Z" fill="#8a949e"/>' : ''}<rect x="662" y="578" width="46" height="6" fill="#222"/>
+    ${sv.R7 && !f.m4Taken ? '<rect x="668" y="600" width="34" height="8" rx="3" fill="url(#a-brass)"/><rect x="690" y="610" width="14" height="14" fill="#C8382E"/>' : ''}</g>
+  <!-- Anemometer M1 -->
+  <g><rect x="1594" y="380" width="12" height="390" fill="#8a949e"/>
+    <g transform="translate(1600 380)">${sv.R7 ? '<g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="0.6s" repeatCount="indefinite"/>' : '<g>'}
+      ${[0, 120, 240].map(a => `<g transform="rotate(${a})"><line x1="0" y1="0" x2="70" y2="0" stroke="#5c646c" stroke-width="6"/><path d="M60 -14 a16 16 0 0 1 0 28" fill="#5c646c"/></g>`).join('')}</g></g>
+    ${sv.R7 ? '' : '<ellipse cx="1600" cy="380" rx="95" ry="40" fill="#dceaf5" opacity="0.85"/><path d="M1530 400 l10 40 M1570 410 l6 30 M1630 410 l-4 36 M1665 398 l-8 34" stroke="#e8f3fb" stroke-width="7" stroke-linecap="round"/>'}</g>
+  <!-- Fußspuren, Schneeverwehung -->
+  <g fill="#a9b6c2">${[[860,900],[900,940],[950,910],[1000,950],[1050,920]].map(([x,y]) => `<ellipse cx="${x}" cy="${y}" rx="12" ry="6"/>`).join('')}</g>
+  <rect width="1920" height="1080" fill="url(#a-vignette)"/>
+</svg>`;
+}
+
 /** Schlüssel am Haken (für den Fall, dass O1 als Bild vorliegt) */
 export function keyOnHook() {
   return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}<g><circle cx="1315" cy="520" r="6" fill="url(#a-brass)"/><path d="M1315 526 v60" stroke="url(#a-brass)" stroke-width="9"/><path d="M1315 586 h18 M1315 572 h12" stroke="url(#a-brass)" stroke-width="7"/><circle cx="1315" cy="520" r="20" fill="none" stroke="url(#a-brass)" stroke-width="7"/><rect x="1290" y="600" width="50" height="26" rx="5" fill="#B08D57"/></g></svg>`;

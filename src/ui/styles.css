@@ -248,3 +248,20 @@ body.portrait #rotate { display: flex; position: fixed; inset: 0; z-index: 100; 
 .r6-step .feedback { text-align: left; max-width: none; min-height: 40px; }
 .slotbox.wide { width: 280px; height: 70px; font-size: 22px; }
 .nachtrag { color: #2b3a5a; font-size: 28px; border-top: 2px dashed #b9a77f; padding-top: 12px; }
+
+/* Plattform, R7 */
+#snow.full { left: 0; top: 0; width: 1920px; height: 1080px; }
+body.gust #stage .layer:first-child { animation: gust 1.2s ease-out; }
+@keyframes gust { 15% { transform: translateX(-18px) } 40% { transform: translateX(10px) } 70% { transform: translateX(-4px) } }
+.r7 { display: grid; grid-template-columns: 660px 1fr; gap: 24px; align-items: start; }
+.windcard { padding: 20px 22px; }
+.windcard .hand { margin: 0 0 4px; font-size: 26px; color: #2b3a5a; }
+.windcard .formula { margin: 4px 0; }
+.protokoll { padding: 18px 26px; font-size: 22px; }
+.protokoll h3 { margin: 0 0 6px; font-size: 22px; letter-spacing: .1em; }
+.protokoll fieldset { border: 2px solid #b9a77f; border-radius: 8px; margin: 0 0 8px; padding: 4px 12px 8px; }
+.protokoll fieldset.err { border-color: #C8382E; background: rgba(200,56,46,.06); }
+.protokoll legend { font-weight: 700; padding: 0 6px; }
+.protokoll .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+.protokoll input { font: 24px var(--serif); padding: 6px 8px; border: 2px solid #8a6a3c; border-radius: 6px; background: #fffaf0; color: var(--ink); }
+.protokoll .pill { font-size: 18px; padding: 6px 12px; min-height: 44px; }

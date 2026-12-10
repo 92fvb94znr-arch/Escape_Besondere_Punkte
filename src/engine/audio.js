@@ -108,3 +108,11 @@ export function voice(id) {
 }
 
 export function tick() { if (ctx && !reduced()) burst(0.015, 4000, 3, 0.04); }
+
+/** Grundlautstärke des Sturms je Raum (Plattform laut, innen gedämpft) */
+export function setWind(level) {
+  if (!ctx || !windNodes) return;
+  windNodes.level = level;
+  const g = windNodes.g.gain, t = ctx.currentTime;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level, t + 1.5);
+}

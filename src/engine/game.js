@@ -15,12 +15,14 @@ import { renderR3 } from '../puzzles/r3-getriebe.js';
 import { renderR4 } from '../puzzles/r4-lochkarte.js';
 import { renderR5 } from '../puzzles/r5-peilung.js';
 import { renderR6 } from '../puzzles/r6-signalflanke.js';
+import { renderR7 } from '../puzzles/r7-anemometer.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const PUZZLES = {
   R1: { render: renderR1, title: () => T.R1.titel }, R2: { render: renderR2, title: () => T.R2.titel },
   R3: { render: renderR3, title: () => T.R3.titel }, R4: { render: renderR4, title: () => T.R4.titel },
   R5: { render: renderR5, title: () => T.R5.titel }, R6: { render: renderR6, title: () => T.R6.titel },
+  R7: { render: renderR7, title: () => T.R7.titel },
 };
 // Merkkarten werden verfügbar, sobald das zugehörige Rätsel (bzw. der Teilschritt) erreicht ist
 const CARD_ORDER = [['K1', s => s.solved.R2], ['K2', s => s.solved.R3], ['K3', s => s.flags.r4 && s.flags.r4.step1], ['K4', s => s.flags.r6 && s.flags.r6.slot], ['K5', s => s.solved.R6]];
@@ -29,6 +31,7 @@ const ITEMS = {
   W7: { name: 'Schlüssel „INSTR.“', icon: 'key' },
   I3: { name: 'Steigungswerk', icon: 'gear' },
   I9: { name: 'Steigungswerk (blau)', icon: 'gearBlue' },
+  M4: { name: 'Turmschlüssel', icon: 'keyRed' },
 };
 
 export const game = {
@@ -131,7 +134,10 @@ export const game = {
         if (o.id === 'O1' && args[0]) ov.insertAdjacentHTML('beforeend', ART.keyOnHook()); // Schlüssel separat, damit er verschwinden kann
       } else ov.insertAdjacentHTML('beforeend', ART[fn](...args));
     }
-    $('#snow').hidden = s.room !== 'wachstube';
+    // Schneetreiben: im Fenster der Wachstube, auf der Plattform über das ganze Bild
+    const snow = $('#snow');
+    snow.hidden = !(s.room === 'wachstube' || s.room === 'plattform');
+    snow.classList.toggle('full', s.room === 'plattform');
     this.renderHotspots();
     this.renderHUD();
   },
@@ -142,7 +148,7 @@ export const game = {
     svg.innerHTML = '';
     for (const o of room.objects) {
       if (o.when && !o.when(s)) continue;
-      const name = T.objekte[o.label || o.id] || T.I[o.id] || T.F[o.id];
+      const name = T.objekte[o.label || o.id] || T.I[o.id] || T.F[o.id] || T.M[o.id];
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
       p.setAttribute('points', o.points.map(q => q.join(',')).join(' '));
       p.setAttribute('class', 'hotspot'); p.setAttribute('tabindex', '0');
@@ -186,6 +192,7 @@ export const game = {
       if (id === 'F5' && sel === 'I9' && s.solved.R5 && !s.solved.R6) return this.showPuzzle('R6');
       store.set(st => { st.selected = null; });
       if (id === 'W8' && sel === 'W7') return this.openDoor();
+      if (id === 'M5' && sel === 'M4') { store.set(st => { st.flags.doorM5 = true; st.inventory = st.inventory.filter(i => i !== 'M4'); }); this.sfx('door'); this.toast(T.M5_auf); return this.renderRoom(); }
       this.toast(T.W8_falscherGegenstand); this.sfx('wrong'); return;
     }
     switch (id) {
@@ -243,6 +250,19 @@ export const game = {
       case 'F7':
         if (s.flags.hatch) return this.goRoom('plattform');
         this.sfx('select'); return this.toast(T.F7_zu);
+      // Messplattform
+      case 'M1':
+        if (s.solved.R7) return this.toast(T.M1_frei);
+        if (!s.flags.v6) { store.set(st => { st.flags.v6 = true; }); return this.subtitles(T.V6, 'Dr. Brandt (Funk)', 'V6'); }
+        return this.toast(T.M1_info);
+      case 'M2': return s.solved.R7 ? this.toast('Das Protokoll ist eingeworfen. Die Sturmspitze kommt um 09:00 Uhr.') : this.showPuzzle('R7');
+      case 'M3':
+        if (!s.solved.R7) { this.sfx('select'); return this.toast(T.M3_zu); }
+        if (!s.flags.m4Taken) { store.set(st => { st.flags.m4Taken = true; st.inventory.push('M4'); }); this.sfx('pickup'); this.toast(T.M3_nimm); return this.renderRoom(); }
+        return this.toast(T.M3_leer);
+      case 'M5':
+        if (s.flags.doorM5) return this.goRoom('turm');
+        this.sfx('select'); return this.toast(s.inventory.includes('M4') ? `${T.M5_zu} Wähle den Turmschlüssel im Tablett und tippe dann auf die Tür.` : T.M5_zu);
     }
   },
 
@@ -252,14 +272,17 @@ export const game = {
   },
 
   goRoom(id) {
-    if (id === 'plattform') { // folgt in Abschnitt A4
-      return this.showInfo(T.plattform_titel, T.plattform_vorschau, [{ label: 'Zurück in den Funkraum', fn: () => {} }]);
+    if (id === 'turm') { // folgt in Abschnitt A5
+      return this.showInfo(T.turm_titel, T.turm_vorschau, [{ label: 'Zurück auf die Plattform', fn: () => {} }]);
     }
     const f = $('#fade'); f.classList.add('on');
     setTimeout(() => {
       const first = id === 'funkraum' && !store.s.flags.funkraum;
-      store.set(st => { st.room = id; if (id === 'instrumentenkammer') st.flags.kammer = true; if (id === 'funkraum') st.flags.funkraum = true; });
+      const firstP = id === 'plattform' && !store.s.flags.plattform;
+      store.set(st => { st.room = id; if (id === 'instrumentenkammer') st.flags.kammer = true; if (id === 'funkraum') st.flags.funkraum = true; if (id === 'plattform') st.flags.plattform = true; });
       this.renderRoom(); f.classList.remove('on');
+      AUDIO.setWind?.(id === 'plattform' ? 0.75 : 0.3);
+      if (firstP) setTimeout(() => { AUDIO.gust(); document.body.classList.add('gust'); setTimeout(() => document.body.classList.remove('gust'), 1200); }, 400); // Böe beim Betreten
       if (first) setTimeout(() => this.subtitles(T.V4, 'Dr. Brandt (Funk)', 'V4'), 900); // Bogenmaß-Hinweis beim ersten Betreten
     }, 900);
   },
@@ -312,6 +335,11 @@ export const game = {
         this.closePanel(); this.renderRoom(); this.cardAvailable('K5');
         setTimeout(() => this.subtitles(T.V5, 'Dr. Brandt (Funk, klar)', 'V5'), 800);
       }, 2600);
+    }
+    if (id === 'R7') {
+      store.set(st => { st.solved.R7 = true; st.clock = '03:45'; st.answers.sturmspitze = '09:00 Uhr, 129,9 km/h'; });
+      this.sfx('right'); AUDIO.gust();
+      setTimeout(() => { this.closePanel(); this.renderRoom(); this.sfx('door'); this.toast('Angabe 2 für die Sturmwarnung: Sturmspitze um 09:00 Uhr mit 129,9 km/h. Im Kasten liegt etwas.', 7000); }, 2800);
     }
     if (id === 'R4') {
       store.set(st => { st.solved.R4 = true; st.clock = '01:15'; });
@@ -423,6 +451,7 @@ export const game = {
     if (store.s.room === 'instrumentenkammer' && !store.s.solved.R4) return 'R4';
     if (store.s.room === 'funkraum' && !store.s.solved.R5) return 'R5';
     if (store.s.room === 'funkraum' && !store.s.solved.R6) return 'R6';
+    if (store.s.room === 'plattform' && !store.s.solved.R7) return 'R7';
     return null;
   },
 
@@ -465,7 +494,7 @@ export const game = {
     if (tab === 'warnung') page.innerHTML = `<h3>Sturmwarnung</h3><p class="typewriter">Wird im Sturmlicht-Turm ausgefüllt.</p>
       <table class="warnform"><tr><th>STÄRKSTER DRUCKABFALL</th><td>${s.answers.druckabfall || '–'}</td></tr><tr><th>STURMSPITZE</th><td>${s.answers.sturmspitze || '–'}</td></tr><tr><th>RICHTUNG</th><td>${s.answers.richtung || '–'}</td></tr></table>`;
     if (tab === 'plan') {
-      const rooms = [['wachstube', 'Wachstube', true], ['instrumentenkammer', 'Instrumentenkammer', !!s.flags.kammer], ['funkraum', 'Funkraum', !!s.flags.funkraum], ['m', 'Messplattform', false], ['t', 'Sturmlicht-Turm', false]];
+      const rooms = [['wachstube', 'Wachstube', true], ['instrumentenkammer', 'Instrumentenkammer', !!s.flags.kammer], ['funkraum', 'Funkraum', !!s.flags.funkraum], ['plattform', 'Messplattform', !!s.flags.plattform], ['t', 'Sturmlicht-Turm', false]];
       page.innerHTML = `<h3>Grundriss der Station</h3><div class="plan">${rooms.map(([id, n, ok]) => `<button class="room ${ok ? 'lit' : ''} ${s.room === id ? 'here' : ''}" ${ok ? '' : 'disabled'} data-r="${id}">${n}</button>`).join('<span class="conn"></span>')}</div><p class="tiny">Erreichte Räume sind beleuchtet. Antippen führt hin.</p>`;
       page.querySelectorAll('.room.lit').forEach(b => b.addEventListener('click', () => { this.closePanel(); if (b.dataset.r !== s.room) this.goRoom(b.dataset.r); }));
     }
@@ -530,6 +559,7 @@ function fmt(sec) { const m = Math.floor(sec / 60), s = Math.round(sec % 60); re
 function icon(kind) {
   if (kind === 'logbook') return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="8" width="40" height="50" rx="3" fill="#2f5a3a" stroke="#173322" stroke-width="3"/><rect x="18" y="14" width="28" height="10" fill="#efe6d2"/><path d="M12 14h-4M12 26h-4M12 38h-4M12 50h-4" stroke="#B08D57" stroke-width="3"/></svg>`;
   if (kind === 'key') return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="20" cy="22" r="11" fill="none" stroke="#B08D57" stroke-width="6"/><path d="M28 30 L50 52 M42 44 l6 -6 M48 50 l5 -5" stroke="#B08D57" stroke-width="6" stroke-linecap="round"/></svg>`;
+  if (kind === 'keyRed') return icon('key').replace('</svg>', '<rect x="40" y="6" width="18" height="16" rx="3" fill="#C8382E"/></svg>');
   if (kind === 'gearBlue') return icon('gear').replace('#efe6d2', '#9cc6ff');
   if (kind === 'gear') return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="44" height="36" rx="5" fill="#B08D57" stroke="#5f4727" stroke-width="3"/><circle cx="32" cy="32" r="11" fill="#efe6d2" stroke="#5f4727" stroke-width="3"/><circle cx="32" cy="32" r="4" fill="#5f4727"/>${[0, 60, 120, 180, 240, 300].map(a => `<rect x="30" y="18" width="4" height="6" fill="#5f4727" transform="rotate(${a} 32 32)"/>`).join('')}</svg>`;
   return '';
