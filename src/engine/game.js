@@ -143,7 +143,7 @@ export const game = {
     $('#start').hidden = true;
     this.running = true;
     this.renderRoom();
-    AUDIO.startWind(0.3);
+    AUDIO.startWind(0.3); AUDIO.startMusic();
     if (!state.prologSeen) {
       setTimeout(() => this.subtitles(T.V1, 'Dr. Brandt (Funk)', 'V1', () => store.set(s => { s.prologSeen = true; })), 700);
     }

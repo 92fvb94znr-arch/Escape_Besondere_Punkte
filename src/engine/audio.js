@@ -173,8 +173,39 @@ export function preloadVoices() {
   }
 }
 export function hasVoice(id) { return AUDIO_FILES.includes(id); }
+// ---- Hintergrundmusik (assets/audio/music.mp3, Schleife mit überblendeten Rändern)
+let music = null;
+const MUSIC_VOL = 0.32;
+export function startMusic() {
+  if (!ctx || music || !AUDIO_FILES.includes('music')) return;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime); g.connect(buses.music);
+  music = { g, duck: 1 };
+  const fadeIn = () => { const t = ctx.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MUSIC_VOL * music.duck, t + 6); };
+  if (isHttp()) {
+    fetch('assets/audio/music.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+      .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
+      .then(buf => {
+        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+        src.loopStart = 0.05; src.loopEnd = buf.duration - 0.05;
+        src.connect(g); src.start(); fadeIn();
+      }).catch(() => {});
+  } else {                                  // Doppelklick (file://): <audio> ins Mischpult leiten
+    const el = new Audio('assets/audio/music.mp3'); el.loop = true;
+    try { ctx.createMediaElementSource(el).connect(g); } catch (e) { el.volume = MUSIC_VOL; }
+    el.play().then(fadeIn).catch(() => {});
+    music.el = el;
+  }
+}
+function duckMusic(on) {
+  if (!music) return;
+  music.duck = on ? 0.4 : 1;
+  const g = music.g.gain, t = ctx.currentTime;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(MUSIC_VOL * music.duck, t + (on ? 0.6 : 2.5));
+}
+
 let bed = null;
 function startBed() {
+  duckMusic(true);
   if (!ctx || !buffers.static || bed) return;
   const src = ctx.createBufferSource(); src.buffer = buffers.static; src.loop = true;
   src.loopStart = 0.05; src.loopEnd = buffers.static.duration - 0.05;
@@ -182,6 +213,7 @@ function startBed() {
   src.connect(g).connect(buses.voice); src.start(); bed = { src, g };
 }
 function stopBed() {
+  duckMusic(false);
   if (!bed) return; const { src, g } = bed, t = ctx.currentTime; bed = null;
   g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.4);
   src.stop(t + 0.5);

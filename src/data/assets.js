@@ -2,7 +2,7 @@
 // (IDs aus Phase 2, z. B. 'V1' für assets/audio/V1.mp3, 'H1' für assets/img/H1.webp).
 // Nicht eingetragene Dateien werden nicht angefragt; stattdessen erscheinen
 // gezeichnete Platzhalter bzw. erzeugte Klänge und Untertitel.
-export const AUDIO_FILES = ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15'];
+export const AUDIO_FILES = ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'music'];
 
 // Funksprüche (ElevenLabs, Stimme „Irene“, Modell eleven_v4): Beginn jeder Untertitelzeile in Sekunden,
 // aus den Wortzeiten der Aufnahme. V9–V15 sind die Hinweise der Stufe 1 zu R1–R7 (ohne Untertitel).
