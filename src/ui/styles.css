@@ -54,7 +54,7 @@ body.flicker #stage::after { content: ''; position: absolute; inset: 0; backgrou
 #subtitle { position: absolute; left: 50%; bottom: 190px; transform: translateX(-50%); width: 1200px; z-index: 30; padding: 20px 30px 22px; background: rgba(8,12,18,.9); border-left: 6px solid var(--storm); border-radius: 8px; cursor: pointer; font-size: 30px; line-height: 1.4; }
 #subtitle .speaker { display: block; font: 700 20px var(--type); letter-spacing: .08em; color: #9dbbd8; margin-bottom: 6px; text-transform: uppercase; }
 #subtitle .more { position: absolute; right: 18px; bottom: 8px; font-size: 18px; color: #9dbbd8; }
-#toast { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); z-index: 40; max-width: 1100px; padding: 16px 28px; background: rgba(20,12,6,.92); border: 2px solid var(--brass); border-radius: 8px; font-size: 28px; text-align: center; }
+#toast { position: absolute; left: 50%; top: 130px; transform: translateX(-50%); z-index: 40; max-width: 1100px; padding: 16px 28px; background: rgba(20,12,6,.92); border: 2px solid var(--brass); border-radius: 8px; font-size: 28px; text-align: center; }
 #fade { background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; z-index: 60; }
 #fade.on { opacity: 1; }
 
@@ -100,6 +100,8 @@ button:focus-visible { outline: 4px solid #9dbbd8; outline-offset: 4px; }
 .plot { width: 100%; height: auto; display: block; }
 .plot .paper { fill: #f6efdc; }
 .plot .grid { stroke: #b6c7b5; stroke-width: 1.5; }
+.plot .zero { stroke: #4a3d2a; stroke-width: 2.5; }
+.plot .torn { fill: #e6d9ba; }
 .plot .tick { font: 20px var(--type); fill: #4a3d2a; }
 .plot .axis { font: italic 22px var(--serif); fill: #4a3d2a; }
 .caption { font-size: 20px; color: #5a4a32; margin: 8px 0 0; }
@@ -159,3 +161,21 @@ body.portrait #rotate { display: flex; position: fixed; inset: 0; z-index: 100; 
 .dialog-card { width: 820px; padding: 44px 54px; font-size: 30px; line-height: 1.45; }
 .dialog-card input { font: 700 40px var(--type); width: 100%; padding: 10px 16px; margin: 10px 0 20px; text-transform: uppercase; border: 3px solid #8a6a3c; border-radius: 8px; background: #fffaf0; }
 .dialog-card .actions { display: flex; gap: 20px; justify-content: flex-end; }
+
+/* R1 – Leuchttisch */
+.r1 .task { max-width: none; margin: 0 0 12px; text-align: left; font-size: 26px; }
+.lighttable { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding: 18px; background: radial-gradient(ellipse at 50% 40%, #f7fbff, #cfd9e0); border: 6px solid #8a6a3c; border-radius: 10px; box-shadow: 0 0 60px rgba(220,235,255,.35); }
+.lighttable .col { display: flex; flex-direction: column; gap: 10px; }
+.strip-card { position: relative; background: #f6efdc; border: 2px solid #b9a77f; border-radius: 4px; padding: 0; }
+.strip-card .tag, .slot .tag { position: absolute; left: 8px; top: 4px; font: 700 26px var(--type); color: var(--f); z-index: 1; }
+.tag.t { color: var(--f1); }
+.slot { position: relative; height: 154px; border: 3px dashed #8a6a3c; border-radius: 6px; background: rgba(255,255,255,.4); cursor: pointer; padding: 0; }
+.slot.full { border-style: solid; background: #f6efdc; }
+.slot .hint { font: italic 22px var(--serif); color: #6b5b44; }
+.r1 .pool { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin: 16px 0 0; padding: 0 18px; }
+.strip-card.tend { cursor: pointer; }
+.strip-card.tend.sel { outline: 5px solid var(--amber); box-shadow: 0 0 24px var(--amber); }
+.strip-card.empty { height: 154px; background: transparent; border: 2px dashed rgba(185,167,127,.35); }
+.r1-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.r1 .legend { font-size: 24px; color: #d8c8a6; }
+.r1 .feedback { max-width: none; text-align: left; min-height: 40px; margin: 6px 0 0; }

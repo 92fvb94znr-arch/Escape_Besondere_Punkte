@@ -18,11 +18,34 @@ export const T = {
   ],
 
   objekte: {
+    W1: 'Streifenstapel',
+    W2: 'Leuchttisch',
+    W3: 'Schreibtischschublade',
     W4: 'Stationslogbuch',
     W5: 'Wandschrank mit Zeitschloss',
     W6: 'Barograph',
     W7: 'Schlüssel „INSTR.“',
     W8: 'Tür zur Instrumentenkammer',
+  },
+
+  W1_info: 'Du sammelst die acht Schreibstreifen auf und legst sie auf den Leuchttisch.',
+  W2_leer: 'Ein Leuchttisch zum Vergleichen von Schreibstreifen. Noch liegt nichts darauf.',
+  W3_zu: 'Statt eines Schlüssellochs hat die Schublade vier Messingschlitze. Darüber steht: „Nur passende Paare.“',
+  W3_leer: 'Die Schublade ist leer.',
+  W4_genommen: 'Du nimmst das Stationslogbuch an dich.',
+  W5_ohne_logbuch: 'Ein Zeitschloss. Zu welcher Stunde es öffnet, weißt du noch nicht. Vielleicht steht etwas im Logbuch der Station.',
+
+  R1: {
+    titel: 'Die vertauschten Schreibstreifen',
+    auftrag: 'Lege jeden Tendenzstreifen unter den Druckstreifen, zu dem er gehört. Antippen, dann einen freien Platz antippen.',
+    pruefen: 'Schublade öffnen',
+    richtig: 'Die vier Schlitze rasten nacheinander ein. Die Schublade springt auf.',
+    falsch: 'Die Schublade klemmt. Mindestens ein Paar passt nicht.',
+    hints: [
+      { quelle: 'Funkspruch', text: 'Die Tendenz sagt nur, ob der Druck steigt oder fällt, nicht wie hoch er ist.' },
+      { quelle: 'Stationshandbuch', text: 'Steigt die Druckkurve, liegt die Tendenz über null; fällt sie, darunter. An waagerechten Stellen ist die Tendenz null.' },
+      { quelle: 'Zettel im Logbuch', text: 'Streifen B gehört zu Tendenzstreifen 1.' },
+    ],
   },
 
   W6_info: 'Der Barograph zeichnet den heutigen Druck. Die violette Feder sinkt langsam. Daneben ein Zettel: „Tendenz rechts und links ansehen. – I. B.“',

@@ -51,9 +51,41 @@ def run(p, label, viewport, touch, url):
     check(f'{label}: Barograph öffnet Info', page.locator('section#panel .info').is_visible())
     tap('section#panel .close')
 
+    def use(x, y):
+        if touch: stage_click(page, x, y, True)
+        stage_click(page, x, y, touch)
+
+    # Zeitschloss ohne Logbuch, Schublade zu
+    use(1315, 470)
+    check(f'{label}: Zeitschloss ohne Logbuch nicht bedienbar', 'Logbuch' in page.locator('#toast').inner_text() and page.locator('section#panel').is_hidden())
+    use(540, 745)
+    check(f'{label}: Schublade zunächst zu', 'Messingschlitze' in page.locator('#toast').inner_text())
+
+    # R1: Streifen aufsammeln, Leuchttisch
+    use(575, 888)
+    check(f'{label}: Streifen aufgesammelt', 'Leuchttisch' in page.locator('#toast').inner_text())
+    page.screenshot(path=str(OUT / f'{label}-03b-leuchttisch.png'))
+    use(700, 620)
+    page.wait_for_selector('.r1')
+    def put(n, k):
+        tap(f'.strip-card.tend[data-n="{n}"]'); tap(f'.slot[data-k="{k}"]')
+    put('1', 'A'); put('3', 'B'); put('4', 'C'); put('2', 'D')
+    page.screenshot(path=str(OUT / f'{label}-03c-r1-falsch.png'))
+    tap('.r1 .check')
+    check(f'{label}: R1 falsche Zuordnung abgelehnt', 'klemmt' in page.locator('.r1 .feedback').inner_text())
+    # zwei Plätze leeren und richtig belegen
+    tap('.slot[data-k="A"]'); tap('.slot[data-k="B"]')
+    put('3', 'A'); put('1', 'B')
+    tap('.r1 .check')
+    check(f'{label}: R1 richtige Zuordnung', 'springt auf' in page.locator('.r1 .feedback').inner_text())
+    page.wait_for_timeout(2600)
+    check(f'{label}: Panel nach R1 geschlossen', page.locator('section#panel').is_hidden())
+    use(540, 745)
+    check(f'{label}: Logbuch aus der Schublade', page.locator('#hud-tray [data-id="W4"]').count() == 1)
+    page.screenshot(path=str(OUT / f'{label}-03d-schublade.png'))
+
     # Zeitschloss
-    if touch: stage_click(page, 1315, 470, True)
-    stage_click(page, 1315, 470, touch)
+    use(1315, 470)
     page.wait_for_selector('.r2')
     page.screenshot(path=str(OUT / f'{label}-04-r2.png'))
     check(f'{label}: Uhr startet auf 10:00', page.locator('.digital').inner_text() == '10:00')
@@ -144,7 +176,7 @@ def run(p, label, viewport, touch, url):
     check(f'{label}: falscher Code wird abgelehnt', 'ungültig' in page.locator('#dialog').inner_text())
     tap('#dlg-ok')
     tap('#btn-continue'); page.wait_for_timeout(300)
-    check(f'{label}: Tür bleibt nach Neuladen offen', page.locator('#overlays svg').count() == 2)
+    check(f'{label}: Tür bleibt nach Neuladen offen', page.evaluate('window.__game.store.s.flags.doorW8 === true') and page.locator('#overlays svg').count() == 4)
     # Raumwechsel
     if touch: stage_click(page, 1560, 600, True)
     stage_click(page, 1560, 600, touch)

@@ -46,3 +46,11 @@ export function checkCard(card, filled) {
   card.gaps.forEach((g, i) => { if (filled[i] !== g) wrong.push(i); });
   return wrong;
 }
+
+/** R1: Zuordnung Druckstreifen → Tendenzstreifen, z. B. { A: '3', B: '1', … } */
+export function checkStreifen(zuordnung, loesung) {
+  const keys = Object.keys(loesung);
+  if (keys.some(k => !zuordnung[k])) return { ok: false, code: 'unvollstaendig' };
+  const wrong = keys.filter(k => String(zuordnung[k]) !== String(loesung[k])).length;
+  return { ok: wrong === 0, wrong };
+}

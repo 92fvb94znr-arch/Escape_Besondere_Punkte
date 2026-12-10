@@ -9,10 +9,11 @@ import { CARDS } from '../data/cards.js';
 import { checkCard } from '../math/validate.js';
 import * as ART from '../ui/art.js';
 import { IMAGE_FILES } from '../data/assets.js';
+import { renderR1 } from '../puzzles/r1-streifen.js';
 import { renderR2 } from '../puzzles/r2-zeitschloss.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
-const PUZZLES = { R2: { render: renderR2, title: () => T.R2.titel } };
+const PUZZLES = { R1: { render: renderR1, title: () => T.R1.titel }, R2: { render: renderR2, title: () => T.R2.titel } };
 const ITEMS = {
   W4: { name: 'Stationslogbuch', icon: 'logbook' },
   W7: { name: 'Schlüssel „INSTR.“', icon: 'key' },
@@ -174,7 +175,23 @@ export const game = {
       this.toast(T.W8_falscherGegenstand); this.sfx('wrong'); return;
     }
     switch (id) {
-      case 'W5': return s.solved.R2 ? this.toast(T.W5_offen_leer) : this.showPuzzle('R2');
+      case 'W1':
+        store.set(st => { st.flags.strips = true; }); this.sfx('pickup'); this.toast(T.W1_info); this.renderRoom(); return;
+      case 'W2':
+        if (!s.flags.strips) return this.toast(T.W2_leer);
+        if (s.solved.R1) return this.toast('Die Streifenpaare liegen geordnet auf dem Leuchttisch.');
+        return this.showPuzzle('R1');
+      case 'W3':
+        if (!s.solved.R1) { this.sfx('select'); return this.toast(T.W3_zu); }
+        if (!s.flags.logbook) {
+          store.set(st => { st.inventory.push('W4'); st.flags.logbook = true; });
+          this.sfx('pickup'); this.toast(T.W4_genommen); this.renderRoom(); return;
+        }
+        return this.toast(T.W3_leer);
+      case 'W5':
+        if (s.solved.R2) return this.toast(T.W5_offen_leer);
+        if (!s.flags.logbook) { this.sfx('select'); return this.toast(T.W5_ohne_logbuch); }
+        return this.showPuzzle('R2');
       case 'W6': return this.showInfo(T.objekte.W6, T.W6_info);
       case 'W7':
         store.set(st => { st.inventory.push('W7'); st.flags.keyTaken = true; });
@@ -208,6 +225,12 @@ export const game = {
 
   solve(id) {
     if (store.s.solved[id]) return;
+    if (id === 'R1') {
+      store.set(st => { st.solved.R1 = true; });
+      this.sfx('right');
+      setTimeout(() => { this.closePanel(); this.renderRoom(); this.sfx('door'); this.toast('Die Schublade ist offen. Darin liegt ein grünes Buch.'); }, 2200);
+      return;
+    }
     if (id === 'R2') {
       store.set(st => { st.solved.R2 = true; st.clock = '23:40'; });
       this.sfx('chime4');
@@ -228,6 +251,7 @@ export const game = {
   // ---------------------------------------------------------------- Panels
   panel(title, fill, kind = '') {
     const p = $('#panel');
+    $('#toast').hidden = true; // Meldungen aus dem Raum nicht über die Rätselansicht legen
     p.className = 'panel ' + kind; p.hidden = false;
     p.innerHTML = `<button class="close brass" aria-label="Zurück">◀</button><h2>${title}</h2><div class="panel-body"></div>`;
     $('.close', p).addEventListener('click', () => this.closePanel());
@@ -313,6 +337,7 @@ export const game = {
 
   hintTarget() {
     if (this.openPuzzle) return this.openPuzzle;
+    if (store.s.room === 'wachstube' && !store.s.solved.R1) return 'R1';
     if (store.s.room === 'wachstube' && !store.s.solved.R2) return 'R2';
     return null;
   },

@@ -5,7 +5,7 @@ export function newState() {
   return {
     version: VERSION,
     room: 'wachstube',
-    inventory: ['W4'],          // Prototyp: Logbuch liegt bereits im Inventar (R1 folgt in Phase 5)
+    inventory: [],
     selected: null,             // ausgewählter Inventargegenstand (wird nicht gespeichert)
     solved: {},
     flags: {},

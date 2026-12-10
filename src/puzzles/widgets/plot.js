@@ -7,7 +7,7 @@ export const STYLE = {
   d3: { color: '#1F5FA8', dash: '16 6 3 6' },
 };
 
-export function plotSVG({ fn, x0, x1, y0, y1, w, h, kind = 'f', xTicks = [], yTicks = [], xLabel = '', yLabel = '', pad = { l: 70, r: 44, t: 20, b: 50 } }) {
+export function plotSVG({ fn, x0, x1, y0, y1, w, h, kind = 'f', xTicks = [], yTicks = [], xLabel = '', yLabel = '', zero = false, torn = false, pad = { l: 70, r: 44, t: 20, b: 50 } }) {
   const X = x => pad.l + (x - x0) / (x1 - x0) * (w - pad.l - pad.r);
   const Y = y => pad.t + (y1 - y) / (y1 - y0) * (h - pad.t - pad.b);
   const n = 240; let d = '';
@@ -24,6 +24,8 @@ export function plotSVG({ fn, x0, x1, y0, y1, w, h, kind = 'f', xTicks = [], yTi
     <defs><clipPath id="${cid}"><rect x="${pad.l}" y="${pad.t}" width="${w - pad.l - pad.r}" height="${h - pad.t - pad.b}"/></clipPath></defs>
     <rect x="${pad.l}" y="${pad.t}" width="${w - pad.l - pad.r}" height="${h - pad.t - pad.b}" class="paper"/>
     ${grid.join('')}
+    ${zero && y0 < 0 && y1 > 0 ? `<line x1="${pad.l}" y1="${Y(0)}" x2="${w - pad.r}" y2="${Y(0)}" class="zero"/><text x="${w - pad.r - 4}" y="${Y(0) - 6}" class="tick" text-anchor="end">0</text>` : ''}
+    ${torn ? `<path d="M${w - pad.r} ${pad.t} ${Array.from({ length: 12 }, (_, i) => `L${w - pad.r + (i % 2 ? 10 : 2)} ${pad.t + (i + 1) * (h - pad.t - pad.b) / 12}`).join(' ')} L${w + 2} ${h - pad.b} L${w + 2} ${pad.t}Z" class="torn"/>` : ''}
     <path d="${d}" clip-path="url(#${cid})" fill="none" stroke="${st.color}" stroke-width="4" stroke-dasharray="${st.dash}" stroke-linejoin="round" stroke-linecap="round"/>
     <text x="${w - pad.r}" y="${h - 6}" class="axis" text-anchor="end">${xLabel}</text>
     <text x="${pad.l + 6}" y="${pad.t + 24}" class="axis">${yLabel}</text>

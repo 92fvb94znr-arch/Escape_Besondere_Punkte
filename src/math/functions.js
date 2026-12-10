@@ -19,3 +19,20 @@ export const heute = {
   ddp: t => -t + 3,
   term: 'p(t) = −⅙t³ + 1,5t² − 4t + 1008',
 };
+
+/** R1 – vier Druckstreifen (f) und vier Tendenzstreifen (f'), Zeitfenster 0 … 6 h */
+export const streifen = {
+  druck: {
+    A: t => 1000 + t ** 3 / 3 - 3 * t ** 2 + 8 * t,
+    B: t => 1005 - 0.5 * (t - 3) ** 2,
+    C: t => 1000 - (t - 4) ** 3 / 12,
+    D: t => 1000 + 0.5 * (t - 5) ** 2,
+  },
+  tendenz: {
+    1: t => -t + 3,
+    2: t => t - 5,
+    3: t => t ** 2 - 6 * t + 8,
+    4: t => -((t - 4) ** 2) / 4,
+  },
+  loesung: { A: '3', B: '1', C: '4', D: '2' },
+};

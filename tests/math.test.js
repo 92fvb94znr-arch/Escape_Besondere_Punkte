@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, evaluate, readNumber } from '../src/math/parser.js';
-import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber } from '../src/math/validate.js';
-import { generalprobe, heute } from '../src/math/functions.js';
+import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber, checkStreifen } from '../src/math/validate.js';
+import { generalprobe, heute, streifen } from '../src/math/functions.js';
 import { CARDS } from '../src/data/cards.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -92,17 +92,31 @@ test('Merkkarte 1: nur die richtige Belegung', () => {
 test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
   const { encode, decode } = await import('../src/engine/save.js');
   const { newState } = await import('../src/engine/state.js');
-  const s = newState(); s.prologSeen = true; s.solved.R2 = true; s.cards.K1 = true; s.flags.keyTaken = true; s.inventory.push('W7');
+  const s = newState(); s.prologSeen = true; s.flags.strips = true; s.solved.R1 = true; s.flags.logbook = true; s.inventory.push('W4'); s.solved.R2 = true; s.cards.K1 = true; s.flags.keyTaken = true; s.inventory.push('W7');
   const code = encode(s);
-  assert.match(code, /^SW-[A-Z2-9]{3}$/);
+  assert.match(code, /^SW-[A-Z2-9]{4}$/);
   const back = decode(code);
-  assert.equal(back.solved.R2, true); assert.equal(back.cards.K1, true); assert.ok(back.inventory.includes('W7'));
+  assert.equal(back.solved.R2, true); assert.equal(back.solved.R1, true); assert.equal(back.cards.K1, true); assert.ok(back.inventory.includes('W7')); assert.ok(back.inventory.includes('W4'));
   assert.equal(back.clock, '23:40');
   assert.equal(encode(back), code);
   assert.equal(decode(code.toLowerCase()).solved.R2, true);
   const bad = code.slice(0, -1) + (code.at(-1) === 'A' ? 'B' : 'A');
   assert.equal(decode(bad), null);
-  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1', 'SW-ABCD']) assert.equal(decode(c), null, c);
+  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1A', 'SW-ABCDE', 'SW-ABC']) assert.equal(decode(c), null, c);
   const fresh = decode(encode(newState()));
   assert.equal(fresh.solved.R2, undefined);
+});
+
+test('R1: jede Tendenz ist die Ableitung genau eines Druckstreifens', () => {
+  const h = 1e-5, ts = Array.from({ length: 61 }, (_, i) => i / 10);
+  for (const [k, f] of Object.entries(streifen.druck)) {
+    const passt = Object.entries(streifen.tendenz).filter(([, g]) => ts.every(t => Math.abs((f(t + h) - f(t - h)) / (2 * h) - g(t)) < 1e-5)).map(([n]) => n);
+    assert.deepEqual(passt, [streifen.loesung[k]], k);
+  }
+});
+
+test('R1: Prüfung der Zuordnung', () => {
+  assert.equal(checkStreifen({ A: '3', B: '1', C: '4', D: '2' }, streifen.loesung).ok, true);
+  assert.equal(checkStreifen({ A: '3', B: '2', C: '4', D: '1' }, streifen.loesung).wrong, 2);
+  assert.equal(checkStreifen({ A: '3', B: '1' }, streifen.loesung).code, 'unvollstaendig');
 });

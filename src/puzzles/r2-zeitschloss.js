@@ -12,9 +12,10 @@ export function renderR2(el, game) {
   let minutes = s.flags.r2Clock ?? 600; // Startstellung 10:00
 
   const strip = plotSVG({
-    fn: generalprobe.p, x0: 0, x1: 8, y0: 1003, y1: 1017, w: 760, h: 380, kind: 'f',
-    xTicks: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(v => ({ v, label: `${pad2((22 + v) % 24)}:00` })),
-    yTicks: [1004, 1006, 1008, 1010, 1012, 1014, 1016].map(v => ({ v, label: v })),
+    fn: generalprobe.p, x0: 0, x1: 3.5, y0: 1007.5, y1: 1012.5, w: 760, h: 380, kind: 'f', torn: true, pad: { l: 90, r: 40, t: 20, b: 50 },
+    // Streifen endet um 01:30 (abgerissen) – das Minimum muss berechnet werden
+    xTicks: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map(v => ({ v, label: v % 1 ? '' : `${pad2((22 + v) % 24)}:00` })).concat([{ v: 3.5, label: '01:30' }]),
+    yTicks: [1008, 1009, 1010, 1011, 1012].map(v => ({ v, label: v })),
     xLabel: '', yLabel: 'p in hPa',
   });
 
@@ -26,7 +27,7 @@ export function renderR2(el, game) {
       <p class="formula">${generalprobe.term.replace('p(t) =', '<i>p</i>(<i>t</i>) =')}</p>
       <p class="units typewriter">${T.R2.einheiten}</p>
       <div class="strip">${strip}</div>
-      <p class="caption typewriter">Barographenstreifen der Generalprobe</p>
+      <p class="caption typewriter">Barographenstreifen der Generalprobe – um 01:30 Uhr abgerissen</p>
     </article>
     <section class="lockpanel" aria-label="Zeitschloss">
       <p class="task">${T.R2.auftrag}</p>

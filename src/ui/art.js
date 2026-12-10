@@ -53,15 +53,15 @@ export function wachstube() {
   <!-- Schreibtisch -->
   <g><path d="M420 640 H1160 L1200 690 H380 Z" fill="#6b4626"/><path d="M420 640 H1160" stroke="#8a5d34" stroke-width="3"/>
     <rect x="390" y="690" width="800" height="170" fill="url(#a-wood)"/>
-    <rect x="420" y="710" width="230" height="60" rx="4" fill="none" stroke="#2a190d" stroke-width="4"/><circle cx="535" cy="740" r="6" fill="url(#a-brass)"/>
+    <rect x="420" y="710" width="230" height="60" rx="4" fill="none" stroke="#2a190d" stroke-width="4"/><rect x="462" y="732" width="26" height="14" rx="3" fill="#1a0f07" stroke="url(#a-brass)" stroke-width="3"/><rect x="506" y="732" width="26" height="14" rx="3" fill="#1a0f07" stroke="url(#a-brass)" stroke-width="3"/><rect x="550" y="732" width="26" height="14" rx="3" fill="#1a0f07" stroke="url(#a-brass)" stroke-width="3"/><rect x="594" y="732" width="26" height="14" rx="3" fill="#1a0f07" stroke="url(#a-brass)" stroke-width="3"/>
     <rect x="930" y="710" width="230" height="60" rx="4" fill="none" stroke="#2a190d" stroke-width="4"/><circle cx="1045" cy="740" r="6" fill="url(#a-brass)"/>
     <rect x="400" y="860" width="26" height="40" fill="#2a190d"/><rect x="1154" y="860" width="26" height="40" fill="#2a190d"/></g>
   <!-- Bankerlampe -->
   <g><circle cx="520" cy="600" r="330" fill="url(#a-lampglow)"/>
     <rect x="490" y="628" width="60" height="14" rx="5" fill="url(#a-brass)"/><rect x="516" y="560" width="8" height="70" fill="url(#a-brass)"/>
     <path d="M455 560 Q520 520 585 560 Z" fill="#1f5a3a" stroke="#0f2e1d" stroke-width="3"/><path d="M465 560 H575" stroke="#ffd58a" stroke-width="4" opacity="0.8"/></g>
-  <!-- Logbuchablage, Papiere -->
-  <g transform="rotate(-4 700 630)"><rect x="640" y="612" width="150" height="22" fill="#d8ccad"/><rect x="650" y="606" width="140" height="10" fill="#efe6d2"/></g>
+  <!-- Leuchttisch W2 (Milchglas im Messingrahmen) -->
+  <g><path d="M598 640 L612 606 H792 L806 640 Z" fill="#cfd6d8" stroke="url(#a-brass)" stroke-width="5"/><path d="M612 612 H790" stroke="#fff" stroke-opacity="0.35" stroke-width="3"/></g>
   <!-- Barograph W6 -->
   <g id="art-W6"><rect x="925" y="612" width="190" height="32" rx="4" fill="#3a2414"/><rect x="935" y="600" width="170" height="16" rx="3" fill="url(#a-brass)"/>
     <rect x="965" y="520" width="80" height="80" rx="6" fill="#efe6d2" stroke="#8c7a5a" stroke-width="2"/>
@@ -137,4 +137,29 @@ export function kammer() {
 /** Schlüssel am Haken (für den Fall, dass O1 als Bild vorliegt) */
 export function keyOnHook() {
   return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}<g><circle cx="1315" cy="520" r="6" fill="url(#a-brass)"/><path d="M1315 526 v60" stroke="url(#a-brass)" stroke-width="9"/><path d="M1315 586 h18 M1315 572 h12" stroke="url(#a-brass)" stroke-width="7"/><circle cx="1315" cy="520" r="20" fill="none" stroke="url(#a-brass)" stroke-width="7"/><rect x="1290" y="600" width="50" height="26" rx="5" fill="#B08D57"/></g></svg>`;
+}
+
+/** W1 – Schreibstreifen auf dem Boden */
+export function strips() {
+  const roll = (x, y, r, c) => `<g transform="rotate(${r} ${x} ${y})"><rect x="${x}" y="${y}" width="120" height="22" rx="3" fill="#efe6d2" stroke="#b9a77f" stroke-width="2"/><path d="M${x + 6} ${y + 14} q20 -10 40 -2 t40 2 t30 -4" fill="none" stroke="${c}" stroke-width="2.5"/><circle cx="${x + 120}" cy="${y + 11}" r="12" fill="#e2d6b8" stroke="#b9a77f" stroke-width="2"/></g>`;
+  return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  ${roll(440, 880, -6, '#6B3FA0')}${roll(520, 893, 9, '#B3261E')}${roll(600, 878, -14, '#6B3FA0')}${roll(470, 900, 4, '#B3261E')}${roll(575, 901, -3, '#6B3FA0')}${roll(640, 892, 12, '#B3261E')}
+  </svg>`;
+}
+
+/** W2 – Leuchttisch, leuchtet solange Streifen darauf liegen */
+export function lighttable(on) {
+  return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="lt-glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#e9f3ff" stop-opacity="${on ? 0.5 : 0}"/><stop offset="1" stop-color="#e9f3ff" stop-opacity="0"/></radialGradient></defs>
+  ${on ? '<ellipse cx="702" cy="600" rx="200" ry="70" fill="url(#lt-glow)"/><path d="M612 606 H792 L806 640 H598 Z" fill="#f4f9ff" opacity="0.85"/>' : ''}
+  ${[0, 1, 2, 3].map(i => `<rect x="${622 + i * 42}" y="${611 + (i % 2) * 6}" width="38" height="16" fill="#efe6d2" opacity="0.95" transform="rotate(${i * 3 - 4} ${640 + i * 42} 620)"/>`).join('')}
+  </svg>`;
+}
+
+/** W3 – Schublade offen, ggf. mit Logbuch */
+export function drawer(withBook) {
+  return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}
+  <path d="M410 700 H660 L690 790 H380 Z" fill="#2a190d"/><path d="M380 790 H690 V840 H380 Z" fill="url(#a-wood)" stroke="#24170d" stroke-width="4"/>
+  ${[0, 1, 2, 3].map(i => `<rect x="${452 + i * 44}" y="808" width="26" height="14" rx="3" fill="#1a0f07" stroke="url(#a-brass)" stroke-width="3"/>`).join('')}
+  ${withBook ? '<g><path d="M450 720 L620 712 L640 770 L440 780 Z" fill="#2f5a3a" stroke="#173322" stroke-width="4"/><path d="M490 735 L590 731 L596 748 L494 752 Z" fill="#efe6d2"/></g>' : ''}
+  </svg>`;
 }
