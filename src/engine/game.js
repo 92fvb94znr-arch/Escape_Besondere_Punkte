@@ -11,12 +11,20 @@ import * as ART from '../ui/art.js';
 import { IMAGE_FILES } from '../data/assets.js';
 import { renderR1 } from '../puzzles/r1-streifen.js';
 import { renderR2 } from '../puzzles/r2-zeitschloss.js';
+import { renderR3 } from '../puzzles/r3-getriebe.js';
+import { renderR4 } from '../puzzles/r4-lochkarte.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
-const PUZZLES = { R1: { render: renderR1, title: () => T.R1.titel }, R2: { render: renderR2, title: () => T.R2.titel } };
+const PUZZLES = {
+  R1: { render: renderR1, title: () => T.R1.titel }, R2: { render: renderR2, title: () => T.R2.titel },
+  R3: { render: renderR3, title: () => T.R3.titel }, R4: { render: renderR4, title: () => T.R4.titel },
+};
+// Merkkarten werden verfügbar, sobald das zugehörige Rätsel (bzw. der Teilschritt) erreicht ist
+const CARD_ORDER = [['K1', s => s.solved.R2], ['K2', s => s.solved.R3], ['K3', s => s.flags.r4 && s.flags.r4.step1]];
 const ITEMS = {
   W4: { name: 'Stationslogbuch', icon: 'logbook' },
   W7: { name: 'Schlüssel „INSTR.“', icon: 'key' },
+  I3: { name: 'Steigungswerk', icon: 'gear' },
 };
 
 export const game = {
@@ -110,7 +118,7 @@ export const game = {
     const s = store.s, room = ROOMS[s.room];
     const bg = $('#bg');
     // Echtes Bild aus Phase 2, sobald eingetragen; sonst gezeichneter Platzhalter
-    bg.innerHTML = IMAGE_FILES.includes(room.image) ? `<img src="assets/img/${room.image}.webp" alt="" width="1920" height="1080">` : ART[room.art]();
+    bg.innerHTML = IMAGE_FILES.includes(room.image) ? `<img src="assets/img/${room.image}.webp" alt="" width="1920" height="1080">` : ART[room.art](s);
     const ov = $('#overlays'); ov.innerHTML = '';
     for (const o of room.overlays) if (o.when(s)) {
       const [fn, ...args] = o.art(s);
@@ -130,7 +138,7 @@ export const game = {
     svg.innerHTML = '';
     for (const o of room.objects) {
       if (o.when && !o.when(s)) continue;
-      const name = T.objekte[o.label || o.id];
+      const name = T.objekte[o.label || o.id] || T.I[o.id];
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
       p.setAttribute('points', o.points.map(q => q.join(',')).join(' '));
       p.setAttribute('class', 'hotspot'); p.setAttribute('tabindex', '0');
@@ -170,6 +178,7 @@ export const game = {
     const s = store.s;
     const sel = s.selected;
     if (sel) { // Gegenstand benutzen
+      if (id === 'I1' && sel === 'I3' && !s.solved.R3) return this.showPuzzle('R3'); // Auswahl bleibt für den Schlitz
       store.set(st => { st.selected = null; });
       if (id === 'W8' && sel === 'W7') return this.openDoor();
       this.toast(T.W8_falscherGegenstand); this.sfx('wrong'); return;
@@ -199,6 +208,21 @@ export const game = {
       case 'W8':
         if (s.flags.doorW8) return this.goRoom('instrumentenkammer');
         this.sfx('select'); return this.toast(s.inventory.includes('W7') ? `${T.W8_zu} Wähle den Schlüssel im Tablett und tippe dann auf die Tür.` : T.W8_zu);
+      // Instrumentenkammer
+      case 'I1': return s.solved.R3 && !s.solved.R4 ? this.toast('Alle drei Schreiber laufen. Die Lochkarte liegt am Stanzer.') : s.solved.R3 ? this.toast('Alle drei Schreiber laufen gleichmäßig.') : this.showPuzzle('R3');
+      case 'I2':
+        if (s.flags.i3Taken) return this.toast(T.I2_leer);
+        store.set(st => { st.flags.i3Taken = true; st.inventory.push('I3'); });
+        this.sfx('pickup'); this.toast(T.I2_nimm); this.renderRoom(); return;
+      case 'I4': return this.showInfo(T.I.I4, T.I4_info);
+      case 'I5':
+        if (!s.solved.R3) { this.sfx('select'); return this.toast(T.I5_vorher); }
+        return s.solved.R4 ? this.toast('Die Karte ist gelesen. Die Tür zum Funkraum ist offen.') : this.showPuzzle('R4');
+      case 'I6': return this.toast(s.solved.R4 ? 'Anzeige: 0. Die Karte war fehlerfrei.' : s.solved.R3 ? T.I6_an : T.I6_aus);
+      case 'I7':
+        if (s.solved.R4) return this.goRoom('funkraum');
+        this.sfx('select'); return this.toast(T.I7_zu);
+      case 'I8': return this.showInfo(T.I.I8, T.I8_info);
     }
   },
 
@@ -208,11 +232,13 @@ export const game = {
   },
 
   goRoom(id) {
+    if (id === 'funkraum') { // folgt in Abschnitt A3
+      return this.showInfo(T.funkraum_titel, T.funkraum_vorschau, [{ label: 'Zurück in die Kammer', fn: () => {} }]);
+    }
     const f = $('#fade'); f.classList.add('on');
     setTimeout(() => {
       store.set(st => { st.room = id; if (id === 'instrumentenkammer') st.flags.kammer = true; });
       this.renderRoom(); f.classList.remove('on');
-      if (id === 'instrumentenkammer') setTimeout(() => this.showInfo(T.ende_prototyp_titel, T.ende_prototyp, [{ label: 'Zurück in die Wachstube', fn: () => this.goRoom('wachstube') }]), 900);
     }, 900);
   },
 
@@ -246,6 +272,25 @@ export const game = {
         }, 2600);
       }, 3200);
     }
+    if (id === 'R3') {
+      store.set(st => { st.solved.R3 = true; });
+      this.sfx('right'); AUDIO.sfx('ratchet');
+      this.renderRoom();
+      this.cardAvailable('K2');
+    }
+    if (id === 'R4') {
+      store.set(st => { st.solved.R4 = true; st.clock = '01:15'; });
+      this.sfx('right');
+      setTimeout(() => {
+        this.closePanel(); this.renderRoom(); this.sfx('door');
+        setTimeout(() => this.subtitles(T.V3, 'Dr. Brandt (Funk)', 'V3'), 1200);
+      }, 2600);
+    }
+  },
+
+  cardAvailable(id) {
+    this.toast(T.karte_neu, 6000);
+    this.renderHUD();
   },
 
   // ---------------------------------------------------------------- Panels
@@ -322,7 +367,7 @@ export const game = {
     const pid = this.hintTarget();
     const st = pid ? hintStatus(s, pid) : null;
     $('#hud-radio').classList.toggle('ready', !!(st && st.next && st.ready));
-    $('#hud-notebook').classList.toggle('pulse', !!s.solved.R2 && !s.cards.K1);
+    $('#hud-notebook').classList.toggle('pulse', CARD_ORDER.some(([id, when]) => when(s) && !s.cards[id]));
   },
 
   tapItem(id) {
@@ -332,13 +377,15 @@ export const game = {
     }
     store.set(s => { s.selected = s.selected === id ? null : id; });
     this.sfx('select');
-    if (store.s.selected) this.toast(`${ITEMS[id].name} ausgewählt – tippe auf das Ziel.`);
+    if (store.s.selected && !this.openPuzzle) this.toast(`${ITEMS[id].name} ausgewählt – tippe auf das Ziel.`);
   },
 
   hintTarget() {
     if (this.openPuzzle) return this.openPuzzle;
     if (store.s.room === 'wachstube' && !store.s.solved.R1) return 'R1';
     if (store.s.room === 'wachstube' && !store.s.solved.R2) return 'R2';
+    if (store.s.room === 'instrumentenkammer' && !store.s.solved.R3) return 'R3';
+    if (store.s.room === 'instrumentenkammer' && !store.s.solved.R4) return 'R4';
     return null;
   },
 
@@ -366,22 +413,22 @@ export const game = {
   },
 
   // ---------------------------------------------------------------- Notizbuch
-  openNotebook(tab = 'karten') {
+  openNotebook(tab = 'karten', focus) {
     $('#hud-notebook').classList.remove('pulse');
-    this.panel('Notizbuch', el => this.renderNotebook(el, tab), 'notebook');
+    this.panel('Notizbuch', el => this.renderNotebook(el, tab, focus), 'notebook');
   },
 
-  renderNotebook(el, tab) {
+  renderNotebook(el, tab, focus) {
     const s = store.s;
     el.innerHTML = `<div class="nb"><nav class="nb-tabs">${[['karten', 'Merkkarten'], ['warnung', 'Sturmwarnung'], ['plan', 'Grundriss'], ['einst', 'Einstellungen']]
       .map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</nav><div class="nb-page paper"></div></div>`;
     el.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => this.renderNotebook(el, b.dataset.t)));
     const page = $('.nb-page', el);
-    if (tab === 'karten') this.renderCards(page);
+    if (tab === 'karten') this.renderCards(page, focus);
     if (tab === 'warnung') page.innerHTML = `<h3>Sturmwarnung</h3><p class="typewriter">Wird im Sturmlicht-Turm ausgefüllt.</p>
       <table class="warnform"><tr><th>STÄRKSTER DRUCKABFALL</th><td>${s.answers.druckabfall || '–'}</td></tr><tr><th>STURMSPITZE</th><td>${s.answers.sturmspitze || '–'}</td></tr><tr><th>RICHTUNG</th><td>${s.answers.richtung || '–'}</td></tr></table>`;
     if (tab === 'plan') {
-      const rooms = [['wachstube', 'Wachstube', true], ['instrumentenkammer', 'Instrumentenkammer', !!s.flags.kammer], ['f', 'Funkraum', false], ['m', 'Messplattform', false], ['t', 'Sturmlicht-Turm', false]];
+      const rooms = [['wachstube', 'Wachstube', true], ['instrumentenkammer', 'Instrumentenkammer', !!s.flags.kammer], ['funkraum', 'Funkraum', !!s.flags.funkraum], ['m', 'Messplattform', false], ['t', 'Sturmlicht-Turm', false]];
       page.innerHTML = `<h3>Grundriss der Station</h3><div class="plan">${rooms.map(([id, n, ok]) => `<button class="room ${ok ? 'lit' : ''} ${s.room === id ? 'here' : ''}" ${ok ? '' : 'disabled'} data-r="${id}">${n}</button>`).join('<span class="conn"></span>')}</div><p class="tiny">Erreichte Räume sind beleuchtet. Antippen führt hin.</p>`;
       page.querySelectorAll('.room.lit').forEach(b => b.addEventListener('click', () => { this.closePanel(); if (b.dataset.r !== s.room) this.goRoom(b.dataset.r); }));
     }
@@ -398,25 +445,30 @@ export const game = {
     }
   },
 
-  renderCards(page) {
+  renderCards(page, focus) {
     const s = store.s;
-    const available = s.solved.R2 ? ['K1'] : [];
+    const available = CARD_ORDER.filter(([, when]) => when(s)).map(([id]) => id);
     if (!available.length) { page.innerHTML = '<h3>Merkkarten</h3><p class="hand">Noch keine Erkenntnisse notiert.</p>'; return; }
-    const id = 'K1', card = CARDS[id];
+    // offene Karte zuerst, sonst die gewünschte, sonst die letzte
+    const id = focus && available.includes(focus) ? focus : (available.find(k => !s.cards[k]) || available[available.length - 1]);
+    const card = CARDS[id], nr = id.slice(1);
+    const tabs = `<div class="cardtabs">${available.map(k => `<button class="ctab ${k === id ? 'on' : ''}" data-k="${k}">Merkkarte ${k.slice(1)} ${s.cards[k] ? '✓' : '✎'}</button>`).join('')}</div>`;
+    const bindTabs = () => page.querySelectorAll('.ctab').forEach(b => b.addEventListener('click', () => this.renderCards(page, b.dataset.k)));
     if (s.cards[id]) {
-      page.innerHTML = `<h3>Merkkarte 1 · ${card.title}</h3><p class="cardtext done">${card.parts.map(p => typeof p === 'number' ? `<b class="filled">${card.gaps[p]}</b>` : p).join('')}</p><p class="tiny">✓ eingeheftet</p>`;
-      return;
+      page.innerHTML = `${tabs}<h3>Merkkarte ${nr} · ${card.title}</h3><p class="cardtext done">${card.parts.map(p => typeof p === 'number' ? `<b class="filled">${card.gaps[p]}</b>` : p).join('')}</p><p class="tiny">✓ eingeheftet</p>`;
+      bindTabs(); return;
     }
     const draft = s.cardDraft[id] || Array(card.gaps.length).fill(null);
     let picked = null;
     const draw = () => {
       const used = draft.filter(Boolean);
-      const pool = card.words.filter(w => { const n = used.filter(u => u === w).length; const total = card.words.filter(x => x === w).length; return n < total; });
-      page.innerHTML = `<h3>Merkkarte 1 · ${card.title}</h3>
+      const pool = card.words.filter(w => used.filter(u => u === w).length < card.words.filter(x => x === w).length);
+      page.innerHTML = `${tabs}<h3>Merkkarte ${nr} · ${card.title}</h3>
         <p class="cardtext">${card.parts.map(p => typeof p === 'number' ? `<button class="gap ${draft[p] ? 'filled' : ''}" data-g="${p}" aria-label="Lücke ${p + 1}">${draft[p] || '……'}</button>` : p).join('')}</p>
         <div class="pool">${pool.map(w => `<button class="word ${picked === w ? 'sel' : ''}" data-w="${w}">${w}</button>`).join('')}</div>
         <p class="tiny">Wort antippen, dann die Lücke antippen. Ein belegtes Feld antippen leert es.</p>
         <button class="brass" id="card-check" ${draft.every(Boolean) ? '' : 'disabled'}>Einheften</button><p class="feedback" role="status"></p>`;
+      bindTabs();
       page.querySelectorAll('.word').forEach(b => b.addEventListener('click', () => { picked = picked === b.dataset.w ? null : b.dataset.w; draw(); }));
       page.querySelectorAll('.gap').forEach(b => b.addEventListener('click', () => {
         const g = +b.dataset.g;
@@ -425,7 +477,7 @@ export const game = {
       }));
       $('#card-check', page).addEventListener('click', () => {
         const wrong = checkCard(card, draft);
-        if (!wrong.length) { store.set(st => { st.cards[id] = true; delete st.cardDraft[id]; }); this.sfx('card'); this.toast(T.karte_richtig); this.renderCards(page); return; }
+        if (!wrong.length) { store.set(st => { st.cards[id] = true; delete st.cardDraft[id]; }); this.sfx('card'); this.toast(T.karte_richtig); this.renderCards(page, id); return; }
         wrong.forEach(i => { draft[i] = null; });
         store.set(st => { st.cardDraft[id] = [...draft]; st.attempts[id] = (st.attempts[id] || 0) + 1; });
         this.sfx('wrong'); draw(); $('.feedback', page).textContent = T.karte_falsch(wrong.length);
@@ -433,6 +485,7 @@ export const game = {
     };
     draw();
   },
+
 };
 
 function fmt(sec) { const m = Math.floor(sec / 60), s = Math.round(sec % 60); return m ? `${m} min ${String(s).padStart(2, '0')} s` : `${s} s`; }
@@ -440,5 +493,6 @@ function fmt(sec) { const m = Math.floor(sec / 60), s = Math.round(sec % 60); re
 function icon(kind) {
   if (kind === 'logbook') return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="8" width="40" height="50" rx="3" fill="#2f5a3a" stroke="#173322" stroke-width="3"/><rect x="18" y="14" width="28" height="10" fill="#efe6d2"/><path d="M12 14h-4M12 26h-4M12 38h-4M12 50h-4" stroke="#B08D57" stroke-width="3"/></svg>`;
   if (kind === 'key') return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="20" cy="22" r="11" fill="none" stroke="#B08D57" stroke-width="6"/><path d="M28 30 L50 52 M42 44 l6 -6 M48 50 l5 -5" stroke="#B08D57" stroke-width="6" stroke-linecap="round"/></svg>`;
+  if (kind === 'gear') return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="44" height="36" rx="5" fill="#B08D57" stroke="#5f4727" stroke-width="3"/><circle cx="32" cy="32" r="11" fill="#efe6d2" stroke="#5f4727" stroke-width="3"/><circle cx="32" cy="32" r="4" fill="#5f4727"/>${[0, 60, 120, 180, 240, 300].map(a => `<rect x="30" y="18" width="4" height="6" fill="#5f4727" transform="rotate(${a} 32 32)"/>`).join('')}</svg>`;
   return '';
 }

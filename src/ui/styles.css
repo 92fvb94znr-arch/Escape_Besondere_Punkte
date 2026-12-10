@@ -179,3 +179,34 @@ body.portrait #rotate { display: flex; position: fixed; inset: 0; z-index: 100; 
 .r1-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 .r1 .legend { font-size: 24px; color: #d8c8a6; }
 .r1 .feedback { max-width: none; text-align: left; min-height: 40px; margin: 6px 0 0; }
+
+/* R3 / R4 – Getriebebank */
+.bench { display: grid; grid-template-columns: 70px 1fr 70px 1fr 70px 1fr; gap: 10px; align-items: center; }
+.bench.small { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.drumcard { margin: 0; background: linear-gradient(#3a2414, #24170d); border: 4px solid #8a6a3c; border-radius: 10px; padding: 8px; }
+.drumcard .plot { background: #f6efdc; border-radius: 4px; }
+.drumcard.third.running { box-shadow: 0 0 30px rgba(46,125,50,.6); }
+.plate { font: 700 18px var(--type); letter-spacing: .1em; color: #2a190d; background: linear-gradient(#e6c98f, #B08D57); border-radius: 4px; padding: 4px 8px; text-align: center; margin-bottom: 6px; }
+.slotbox { height: 90px; border-radius: 8px; border: 3px solid #8a6a3c; background: #1a0f07; color: #8a7a5a; font: 15px var(--serif); display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px; cursor: pointer; }
+.slotbox.full { background: linear-gradient(#e6c98f, #B08D57); color: #2a190d; font-weight: 700; cursor: default; }
+.slotbox.open { border-style: dashed; border-color: var(--amber); animation: slotglow 1.6s infinite; }
+@keyframes slotglow { 50% { box-shadow: 0 0 22px var(--amber); } }
+.schild { font: 26px var(--serif); color: #d8c8a6; margin: 12px 0 6px; }
+.r3-step .task, .r4 .task { text-align: left; max-width: none; margin: 8px 0; font-size: 26px; }
+.signs { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 24px; }
+.pill { padding: 10px 20px; border: 2px solid #8a6a3c; border-radius: 30px; background: #fbf4e2; font: 24px var(--serif); cursor: pointer; color: var(--ink); min-height: 52px; }
+.pill.sel { background: var(--amber); }
+.term { display: inline-flex; align-items: center; gap: 16px; font-size: 30px; margin: 10px 20px 0 0; }
+.term input { font: 32px var(--serif); width: 420px; padding: 10px 16px; border: 3px solid #8a6a3c; border-radius: 8px; background: #fffaf0; color: var(--ink); }
+.r3 .feedback, .r4 .feedback { max-width: none; text-align: left; min-height: 40px; }
+.marklabel { font: 700 18px var(--serif); fill: #C8382E; }
+.punchcard { border-collapse: collapse; background: #efe2bf; color: var(--ink); font-size: 24px; width: 100%; }
+.punchcard th, .punchcard td { border: 1px solid #b9a77f; padding: 6px 12px; text-align: left; }
+.punchcard th { font: 700 18px var(--type); letter-spacing: .08em; background: #e2d2a8; }
+.hole { width: 46px; height: 30px; border-radius: 6px; border: 2px dashed #8a6a3c; background: #f8efd6; cursor: pointer; }
+.hole.punched { background: #1a0f07; border-style: solid; box-shadow: inset 0 3px 6px #000; }
+.reader { display: flex; align-items: center; gap: 24px; margin-top: 14px; }
+.nixie { font: 700 46px var(--type); color: #ff8a3a; background: #120c08; border-radius: 8px; padding: 2px 22px; text-shadow: 0 0 12px #ff8a3a; min-width: 80px; text-align: center; }
+.cardtabs { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.ctab { padding: 8px 18px; border: 2px solid #8a6a3c; border-radius: 8px 8px 0 0; background: #e6d9ba; font: 600 22px var(--serif); cursor: pointer; }
+.ctab.on { background: #fff6e0; }

@@ -36,3 +36,13 @@ export const streifen = {
   },
   loesung: { A: '3', B: '1', C: '4', D: '2' },
 };
+
+/** R4 – Lochkarte: sechs Anwärter mit f\u2032 = 0; Lösung nach dem hinreichenden Kriterium */
+export const lochkarte = [
+  { reihe: 'f(t) = t³ − 3t', anw: 1, f2: t => 6 * t, loes: 'TIEF' },
+  { reihe: 'Generalprobe p(t) (Logbuch)', anw: 2, f2: generalprobe.ddp, loes: 'OFFEN' },
+  { reihe: 'f(t) = −t² + 4t', anw: 2, f2: () => -2, loes: 'HOCH' },
+  { reihe: 'Generalprobe p(t) (Logbuch)', anw: 6, f2: generalprobe.ddp, loes: 'TIEF' },
+  { reihe: 'f(t) = t⁴', anw: 0, f2: t => 12 * t * t, loes: 'OFFEN' },
+  { reihe: 'f(t) = t³ − 3t', anw: -1, f2: t => 6 * t, loes: 'HOCH' },
+];

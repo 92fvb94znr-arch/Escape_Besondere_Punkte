@@ -116,20 +116,49 @@ export function o2() {
 </svg>`;
 }
 
-/** Vorschau Instrumentenkammer */
-export function kammer() {
+/** Instrumentenkammer (Platzhalter für H2); Zustände kommen aus dem Spielstand */
+export function kammer(st = { flags: {}, solved: {}, inventory: [] }) {
+  const f = st.flags || {}, sv = st.solved || {};
+  const crateFull = !f.i3Taken;
+  const drum = (x, y, color, dash, path, label) => `<g transform="translate(${x} ${y})">
+    <rect x="-62" y="-96" width="124" height="96" rx="8" fill="#efe6d2" stroke="url(#a-brass)" stroke-width="5"/>
+    ${path ? `<path d="${path}" fill="none" stroke="${color}" stroke-width="3.5" ${dash ? `stroke-dasharray="${dash}"` : ''}/>` : ''}
+    <rect x="-74" y="0" width="148" height="20" fill="url(#a-brass)"/><rect x="-40" y="-118" width="80" height="18" rx="4" fill="#d9c79c" stroke="#6e5530" stroke-width="2"/>
+    ${label ? `<rect x="-34" y="-114" width="68" height="10" fill="#6e5530" opacity="0.5"/>` : ''}</g>`;
   return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${defs}
   <rect width="1920" height="1080" fill="#120c08"/>
-  <path d="M0 0 L760 330 H1160 L1920 0 Z" fill="#1d140d"/><path d="M0 1080 L760 700 H1160 L1920 1080 Z" fill="#24170d"/>
+  <path d="M0 0 L760 330 H1160 L1920 0 Z" fill="#1d140d"/><path d="M0 1080 L760 700 H1160 L1920 1080 Z" fill="#24170d"/><path d="M0 1080 L760 700 H1160 L1920 1080 Z" fill="url(#a-planks)" opacity="0.6"/>
+  <path d="M0 0 L760 330 V700 L0 1080 Z" fill="#2a1b10"/><path d="M1920 0 L1160 330 V700 L1920 1080 Z" fill="#2e1d11"/>
   <rect x="760" y="330" width="400" height="370" fill="#17100a"/>
-  <rect x="890" y="430" width="140" height="270" fill="#2a2a2e" stroke="#3a3a40" stroke-width="6"/><circle cx="960" cy="410" r="9" fill="#C8382E"/>
-  <path d="M1160 620 L1700 780 V840 L1160 660 Z" fill="#4a2f1a"/>
-  ${[0,1,2].map(i=>{const x=1230+i*150, y=560+i*46, s=1+i*0.12; return `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-40" y="-70" width="80" height="70" rx="6" fill="#efe6d2" stroke="url(#a-brass)" stroke-width="4"/>${i<2?`<path d="M-36 -35 C-15 ${i?-55:-20} 10 ${i?-10:-50} 36 -35" fill="none" stroke="${i?'#B3261E':'#6B3FA0'}" stroke-width="3" ${i?'stroke-dasharray="7 5"':''}/>`:''}<rect x="-48" y="0" width="96" height="16" fill="url(#a-brass)"/></g>`}).join('')}
-  <path d="M1270 520 V500 L1480 560 V590" stroke="url(#a-brass)" stroke-width="5" fill="none"/>
-  <ellipse cx="1420" cy="300" rx="80" ry="22" fill="#d8d4c8"/><circle cx="1420" cy="330" r="260" fill="url(#a-lampglow)"/>
-  <g transform="translate(300 380)"><rect width="300" height="200" fill="#1f2a24" stroke="#4a2f1a" stroke-width="12"/>
-    <text x="24" y="70" font-family="'Segoe Print','Bradley Hand','Comic Sans MS',cursive" font-size="26" fill="#e8e6df" opacity="0.85">Wie ändert sich</text>
-    <text x="24" y="112" font-family="'Segoe Print','Bradley Hand','Comic Sans MS',cursive" font-size="26" fill="#e8e6df" opacity="0.85">die Tendenz?</text></g>
+  <!-- Stahltür I7 -->
+  <g><rect x="885" y="425" width="150" height="275" fill="#2a2a2e" stroke="#3a3a40" stroke-width="6"/>
+    ${[0,1,2].map(i => `<line x1="895" y1="${470 + i * 80}" x2="1025" y2="${470 + i * 80}" stroke="#3d3d44" stroke-width="3"/>`).join('')}
+    <rect x="1005" y="540" width="18" height="40" rx="4" fill="#5a5a60"/>
+    <circle cx="960" cy="405" r="11" fill="${sv.R4 ? '#4cd964' : '#C8382E'}"/><circle cx="960" cy="405" r="34" fill="${sv.R4 ? '#4cd964' : '#C8382E'}" opacity="0.18"/></g>
+  <!-- Werkbank rechts mit drei Trommelschreibern (I1) -->
+  <path d="M1170 640 L1700 690 L1700 720 L1170 668 Z" fill="#5A3A22"/><path d="M1170 668 L1700 720 L1700 860 L1170 760 Z" fill="#3a2414"/>
+  <path d="M1220 560 L1640 600" stroke="url(#a-brass)" stroke-width="7"/>
+  ${drum(1260, 600, '#6B3FA0', '', 'M-56 -60 C-30 -30 -10 -20 0 -40 S40 -70 56 -50', true)}
+  ${drum(1420, 615, '#B3261E', '9 6', 'M-56 -20 C-25 -70 25 -70 56 -20', true)}
+  ${drum(1580, 630, '#2E7D32', '3 6', sv.R3 ? 'M-56 -75 L56 -20' : '', !!sv.R3)}
+  <g><rect x="1323" y="575" width="34" height="26" rx="4" fill="url(#a-brass)"/>${f.r3 && f.r3.slot ? '<rect x="1485" y="590" width="34" height="26" rx="4" fill="url(#a-brass)"/>' : '<rect x="1485" y="590" width="34" height="26" rx="4" fill="#1a0f07" stroke="url(#a-brass)" stroke-width="3"/>'}</g>
+  <!-- Kiste I2 -->
+  <g><path d="M1330 720 L1500 735 L1500 820 L1330 805 Z" fill="#7a5534" stroke="#3a2414" stroke-width="4"/><path d="M1330 720 L1360 700 L1525 715 L1500 735 Z" fill="${crateFull ? '#d9c08a' : '#2a190d'}"/>
+    <path d="M1345 760 L1485 773" stroke="#3a2414" stroke-width="3"/>${crateFull ? '<rect x="1405" y="702" width="40" height="24" rx="4" fill="url(#a-brass)"/>' : ''}</g>
+  <!-- Kreidetafel I8 -->
+  <g transform="translate(300 330)"><rect width="300" height="190" fill="#1f2a24" stroke="#4a2f1a" stroke-width="12"/>
+    <path d="M24 40 h120 M24 62 h90 M180 40 h80" stroke="#e8e6df" stroke-opacity="0.35" stroke-width="3"/>
+    <text x="24" y="120" font-family="'Bradley Hand','Segoe Print','Noteworthy',cursive" font-size="27" fill="#e8e6df" opacity="0.9">Wie ändert sich</text>
+    <text x="24" y="158" font-family="'Bradley Hand','Segoe Print','Noteworthy',cursive" font-size="27" fill="#e8e6df" opacity="0.9">die Tendenz?</text></g>
+  <!-- Seitentisch mit Stanzer I5, Mappe I4, Leser I6 -->
+  <g><path d="M300 650 H770 L790 690 H280 Z" fill="#5A3A22"/><rect x="290" y="690" width="490" height="26" fill="#3a2414"/><rect x="300" y="716" width="22" height="150" fill="#2a190d"/><rect x="748" y="716" width="22" height="150" fill="#2a190d"/>
+    <g><rect x="340" y="600" width="130" height="50" rx="6" fill="#2b2b2e"/><path d="M360 600 V560 H450 V600" fill="none" stroke="#2b2b2e" stroke-width="14"/><rect x="430" y="540" width="60" height="14" rx="6" fill="#444" transform="rotate(-18 430 547)"/><rect x="356" y="610" width="98" height="20" fill="#e6d9ba"/></g>
+    <g><path d="M500 640 L610 630 L620 650 L505 660 Z" fill="#9a7a4a" stroke="#5a3a22" stroke-width="3"/><rect x="530" y="628" width="60" height="10" fill="#e6d9ba" transform="rotate(-5 560 633)"/></g>
+    <g><rect x="640" y="520" width="125" height="130" rx="8" fill="#6b6f73" stroke="#3a3d40" stroke-width="4"/><rect x="655" y="540" width="95" height="40" rx="4" fill="#120c08"/>
+      <text x="702" y="570" text-anchor="middle" font-family="Courier New, monospace" font-size="26" fill="${sv.R3 ? '#ff8a3a' : '#3a2414'}">${sv.R4 ? '0' : sv.R3 ? '–' : ''}</text>
+      <rect x="660" y="600" width="85" height="10" fill="#1a1a1a"/><circle cx="745" cy="632" r="7" fill="${sv.R4 ? '#4cd964' : sv.R3 ? '#ffb347' : '#333'}"/></g></g>
+  <ellipse cx="1420" cy="300" rx="80" ry="22" fill="#d8d4c8"/><circle cx="1420" cy="330" r="300" fill="url(#a-lampglow)"/>
+  <ellipse cx="520" cy="300" rx="70" ry="20" fill="#d8d4c8"/><circle cx="520" cy="340" r="260" fill="url(#a-lampglow)" opacity="0.8"/>
   <rect width="1920" height="1080" fill="url(#a-vignette)"/>
 </svg>`;
 }

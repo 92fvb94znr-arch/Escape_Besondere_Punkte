@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, evaluate, readNumber } from '../src/math/parser.js';
-import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber, checkStreifen } from '../src/math/validate.js';
-import { generalprobe, heute, streifen } from '../src/math/functions.js';
+import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber, checkStreifen, checkR3Marken, checkLochkarte } from '../src/math/validate.js';
+import { generalprobe, heute, streifen, lochkarte } from '../src/math/functions.js';
 import { CARDS } from '../src/data/cards.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -94,7 +94,7 @@ test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
   const { newState } = await import('../src/engine/state.js');
   const s = newState(); s.prologSeen = true; s.flags.strips = true; s.solved.R1 = true; s.flags.logbook = true; s.inventory.push('W4'); s.solved.R2 = true; s.cards.K1 = true; s.flags.keyTaken = true; s.inventory.push('W7');
   const code = encode(s);
-  assert.match(code, /^SW-[A-Z2-9]{4}$/);
+  assert.match(code, /^SW-[A-Z2-9]{5}$/);
   const back = decode(code);
   assert.equal(back.solved.R2, true); assert.equal(back.solved.R1, true); assert.equal(back.cards.K1, true); assert.ok(back.inventory.includes('W7')); assert.ok(back.inventory.includes('W4'));
   assert.equal(back.clock, '23:40');
@@ -102,7 +102,12 @@ test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
   assert.equal(decode(code.toLowerCase()).solved.R2, true);
   const bad = code.slice(0, -1) + (code.at(-1) === 'A' ? 'B' : 'A');
   assert.equal(decode(bad), null);
-  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1A', 'SW-ABCDE', 'SW-ABC']) assert.equal(decode(c), null, c);
+  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1AB', 'SW-ABCDEF', 'SW-ABCD']) assert.equal(decode(c), null, c);
+  const k = newState(); k.room = 'instrumentenkammer'; Object.assign(k.solved, { R1: true, R2: true, R3: true, R4: true }); Object.assign(k.cards, { K1: true, K2: true, K3: true });
+  Object.assign(k.flags, { strips: true, logbook: true, keyTaken: true, doorW8: true, kammer: true, i3Taken: true, r3: { slot: true }, r4: { step1: true } }); k.prologSeen = true; k.inventory = ['W4'];
+  const kb = decode(encode(k));
+  assert.equal(kb.room, 'instrumentenkammer'); assert.equal(kb.solved.R4, true); assert.equal(kb.cards.K3, true); assert.equal(kb.clock, '01:15');
+  assert.ok(!kb.inventory.includes('I3'));
   const fresh = decode(encode(newState()));
   assert.equal(fresh.solved.R2, undefined);
 });
@@ -119,4 +124,45 @@ test('R1: Prüfung der Zuordnung', () => {
   assert.equal(checkStreifen({ A: '3', B: '1', C: '4', D: '2' }, streifen.loesung).ok, true);
   assert.equal(checkStreifen({ A: '3', B: '2', C: '4', D: '1' }, streifen.loesung).wrong, 2);
   assert.equal(checkStreifen({ A: '3', B: '1' }, streifen.loesung).code, 'unvollstaendig');
+});
+
+test('R3: Marken auf dem dritten Schreiber', () => {
+  assert.equal(checkR3Marken(3, 'ueber', 'unter').ok, true);
+  assert.equal(checkR3Marken(3.1, 'ueber', 'unter').ok, true);
+  assert.equal(checkR3Marken(3.3, 'ueber', 'unter').code, 'stelle');
+  assert.equal(checkR3Marken(2, 'ueber', 'unter').code, 'nullstelleF1');
+  assert.equal(checkR3Marken(3, 'unter', 'ueber').code, 'vorzeichen');
+  assert.equal(checkR3Marken(null, 'ueber', 'unter').code, 'keineMarke');
+  // Vorzeichen stimmen wirklich mit p'' überein
+  assert.ok(heute.ddp(1) > 0 && heute.ddp(5) < 0 && heute.ddp(3) === 0);
+  // Hochpunkt der Tendenz bei 3
+  assert.ok(heute.dp(3) > heute.dp(2.9) && heute.dp(3) > heute.dp(3.1));
+});
+
+test('R4: Lochkarte – Zeilen stimmen mit dem Kriterium überein', () => {
+  const h = 1e-5;
+  const fs = [t => t ** 3 - 3 * t, generalprobe.p, t => -t * t + 4 * t, generalprobe.p, t => t ** 4, t => t ** 3 - 3 * t];
+  lochkarte.forEach((z, i) => {
+    const f1 = (fs[i](z.anw + h) - fs[i](z.anw - h)) / (2 * h);
+    assert.ok(Math.abs(f1) < 1e-6, `Zeile ${i + 1}: f' = 0`);
+    const v = z.f2(z.anw);
+    const erwartet = Math.abs(v) < 1e-9 ? 'OFFEN' : v < 0 ? 'HOCH' : 'TIEF';
+    assert.equal(z.loes, erwartet, `Zeile ${i + 1}`);
+  });
+  const richtig = lochkarte.map(z => z.loes);
+  assert.equal(checkLochkarte(richtig, lochkarte).ok, true);
+  const z5 = [...richtig]; z5[4] = 'TIEF';
+  assert.equal(checkLochkarte(z5, lochkarte).code, 'zeile5');
+  const zwei = [...richtig]; zwei[0] = 'HOCH'; zwei[2] = 'TIEF';
+  assert.equal(checkLochkarte(zwei, lochkarte).wrong, 2);
+  assert.equal(checkLochkarte([null, ...richtig.slice(1)], lochkarte).code, 'unvollstaendig');
+});
+
+test('Merkkarten 2 und 3: Lückenwörter in der Auswahl', () => {
+  for (const id of ['K2', 'K3']) {
+    const c = CARDS[id];
+    assert.deepEqual(checkCard(c, c.gaps), []);
+    for (const g of c.gaps) assert.ok(c.words.includes(g), id + g);
+    assert.equal(c.parts.filter(p => typeof p === 'number').length, c.gaps.length);
+  }
 });

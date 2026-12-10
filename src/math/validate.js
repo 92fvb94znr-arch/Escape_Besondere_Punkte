@@ -54,3 +54,18 @@ export function checkStreifen(zuordnung, loesung) {
   const wrong = keys.filter(k => String(zuordnung[k]) !== String(loesung[k])).length;
   return { ok: wrong === 0, wrong };
 }
+
+/** R3 Schritt 2: Nullstelle von f'' markiert (Toleranz 0,1) und Vorzeichen links/rechts */
+export function checkR3Marken(t, links, rechts) {
+  if (t == null) return { ok: false, code: 'keineMarke' };
+  if (Math.abs(t - 3) > 0.1 + 1e-9) return { ok: false, code: (Math.abs(t - 2) < 0.15 || Math.abs(t - 4) < 0.15) ? 'nullstelleF1' : 'stelle' };
+  if (links !== 'ueber' || rechts !== 'unter') return { ok: false, code: 'vorzeichen' };
+  return { ok: true };
+}
+
+/** R4: Lochkarte – Anzahl falscher Zeilen; Sonderfall: nur Zeile 5 falsch */
+export function checkLochkarte(karte, zeilen) {
+  if (karte.length !== zeilen.length || karte.some(v => !v)) return { ok: false, code: 'unvollstaendig' };
+  const falsch = zeilen.map((z, i) => karte[i] !== z.loes ? i : -1).filter(i => i >= 0);
+  return { ok: falsch.length === 0, wrong: falsch.length, code: falsch.length === 1 && falsch[0] === 4 && karte[4] === 'TIEF' ? 'zeile5' : undefined };
+}
