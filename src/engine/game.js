@@ -16,6 +16,9 @@ import { renderR4 } from '../puzzles/r4-lochkarte.js';
 import { renderR5 } from '../puzzles/r5-peilung.js';
 import { renderR6 } from '../puzzles/r6-signalflanke.js';
 import { renderR7 } from '../puzzles/r7-anemometer.js';
+import { renderFinale, renderWarnung } from '../puzzles/finale.js';
+import { renderBonus } from '../puzzles/bonus.js';
+import * as F from '../math/functions.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const PUZZLES = {
@@ -23,6 +26,8 @@ const PUZZLES = {
   R3: { render: renderR3, title: () => T.R3.titel }, R4: { render: renderR4, title: () => T.R4.titel },
   R5: { render: renderR5, title: () => T.R5.titel }, R6: { render: renderR6, title: () => T.R6.titel },
   R7: { render: renderR7, title: () => T.R7.titel },
+  FIN: { render: renderFinale, title: () => T.FIN.titel }, WARN: { render: renderWarnung, title: () => T.WARN.titel },
+  BONUS: { render: renderBonus, title: () => T.BONUS.titel },
 };
 // Merkkarten werden verfügbar, sobald das zugehörige Rätsel (bzw. der Teilschritt) erreicht ist
 const CARD_ORDER = [['K1', s => s.solved.R2], ['K2', s => s.solved.R3], ['K3', s => s.flags.r4 && s.flags.r4.step1], ['K4', s => s.flags.r6 && s.flags.r6.slot], ['K5', s => s.solved.R6]];
@@ -148,7 +153,7 @@ export const game = {
     svg.innerHTML = '';
     for (const o of room.objects) {
       if (o.when && !o.when(s)) continue;
-      const name = T.objekte[o.label || o.id] || T.I[o.id] || T.F[o.id] || T.M[o.id];
+      const name = T.objekte[o.label || o.id] || T.I[o.id] || T.F[o.id] || T.M[o.id] || T.T[o.id] || (o.id === 'E1' ? 'Abschlussprotokoll' : o.id);
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
       p.setAttribute('points', o.points.map(q => q.join(',')).join(' '));
       p.setAttribute('class', 'hotspot'); p.setAttribute('tabindex', '0');
@@ -260,6 +265,18 @@ export const game = {
         if (!s.solved.R7) { this.sfx('select'); return this.toast(T.M3_zu); }
         if (!s.flags.m4Taken) { store.set(st => { st.flags.m4Taken = true; st.inventory.push('M4'); }); this.sfx('pickup'); this.toast(T.M3_nimm); return this.renderRoom(); }
         return this.toast(T.M3_leer);
+      // Turm
+      case 'T1': return this.showPuzzle('FIN');
+      case 'T2':
+        if (!s.solved.FIN) { this.sfx('select'); return this.toast('Das Formular verlangt den Zeitpunkt des stärksten Druckabfalls. Der steht noch nicht fest.'); }
+        return s.flags.warnOk ? this.toast('Das Warnformular ist ausgefüllt.') : this.showPuzzle('WARN');
+      case 'T3':
+        if (s.flags.sent) return this.toast(T.sturmlicht);
+        if (!s.flags.warnOk) { this.sfx('select'); return this.toast(T.T3_gesperrt); }
+        return this.sendLight();
+      case 'T4': return this.showInfo(T.T.T4, `${T.T4_info}\n\n${T.signaltabelle}`);
+      case 'T5': return this.toast(s.flags.antwort ? T.T5_antwort : T.T5_info);
+      case 'E1': return this.showProtokoll();
       case 'M5':
         if (s.flags.doorM5) return this.goRoom('turm');
         this.sfx('select'); return this.toast(s.inventory.includes('M4') ? `${T.M5_zu} Wähle den Turmschlüssel im Tablett und tippe dann auf die Tür.` : T.M5_zu);
@@ -272,16 +289,15 @@ export const game = {
   },
 
   goRoom(id) {
-    if (id === 'turm') { // folgt in Abschnitt A5
-      return this.showInfo(T.turm_titel, T.turm_vorschau, [{ label: 'Zurück auf die Plattform', fn: () => {} }]);
-    }
     const f = $('#fade'); f.classList.add('on');
     setTimeout(() => {
       const first = id === 'funkraum' && !store.s.flags.funkraum;
       const firstP = id === 'plattform' && !store.s.flags.plattform;
-      store.set(st => { st.room = id; if (id === 'instrumentenkammer') st.flags.kammer = true; if (id === 'funkraum') st.flags.funkraum = true; if (id === 'plattform') st.flags.plattform = true; });
+      const firstT = id === 'turm' && !store.s.flags.turm;
+      store.set(st => { st.room = id; if (id === 'instrumentenkammer') st.flags.kammer = true; if (id === 'funkraum') st.flags.funkraum = true; if (id === 'plattform') st.flags.plattform = true; if (id === 'turm') { st.flags.turm = true; if (!st.flags.sent) st.clock = '04:30'; } });
       this.renderRoom(); f.classList.remove('on');
       AUDIO.setWind?.(id === 'plattform' ? 0.75 : 0.3);
+      if (firstT) setTimeout(() => this.subtitles(T.V7, 'Dr. Brandt (Funk, gestört)', 'V7', () => AUDIO.sfx('radio')), 900); // Funkabbruch
       if (firstP) setTimeout(() => { AUDIO.gust(); document.body.classList.add('gust'); setTimeout(() => document.body.classList.remove('gust'), 1200); }, 400); // Böe beim Betreten
       if (first) setTimeout(() => this.subtitles(T.V4, 'Dr. Brandt (Funk)', 'V4'), 900); // Bogenmaß-Hinweis beim ersten Betreten
     }, 900);
@@ -341,6 +357,20 @@ export const game = {
       this.sfx('right'); AUDIO.gust();
       setTimeout(() => { this.closePanel(); this.renderRoom(); this.sfx('door'); this.toast('Angabe 2 für die Sturmwarnung: Sturmspitze um 09:00 Uhr mit 129,9 km/h. Im Kasten liegt etwas.', 7000); }, 2800);
     }
+    if (id === 'FIN') {
+      store.set(st => { st.solved.FIN = true; });
+      this.sfx('chime4');
+      this.toast(T.FIN.alle, 7000);
+    }
+    if (id === 'WARN') {
+      store.set(st => { st.solved.WARN = true; st.flags.warnOk = true; });
+      this.sfx('right');
+      setTimeout(() => { this.closePanel(); this.renderRoom(); this.toast(T.WARN.ok, 6000); }, 1800);
+    }
+    if (id === 'BONUS') {
+      store.set(st => { st.solved.BONUS = true; });
+      this.sfx('chime4');
+    }
     if (id === 'R4') {
       store.set(st => { st.solved.R4 = true; st.clock = '01:15'; });
       this.sfx('right');
@@ -349,6 +379,60 @@ export const game = {
         setTimeout(() => this.subtitles(T.V3, 'Dr. Brandt (Funk)', 'V3'), 1200);
       }, 2600);
     }
+  },
+
+  /** Hebel umlegen: Sturmlicht, Antwort aus dem Tal, Epilog, Abschlussprotokoll */
+  sendLight() {
+    store.set(st => { st.flags.sent = true; });
+    this.sfx('door'); AUDIO.sfx('shutter');
+    this.renderRoom(); this.toast(T.sturmlicht, 6000);
+    document.body.classList.add('redlight');
+    setTimeout(() => { store.set(st => { st.flags.antwort = true; }); this.renderRoom(); this.toast(T.T5_antwort, 6000); this.sfx('right'); }, 5000);
+    setTimeout(() => {
+      document.body.classList.remove('redlight');
+      const f = $('#fade'); f.classList.add('on');
+      setTimeout(() => {
+        store.set(st => { st.room = 'epilog'; st.clock = '12:00'; st.flags.epilog = true; });
+        AUDIO.setWind(0.06);
+        this.renderRoom(); f.classList.remove('on');
+        setTimeout(() => this.subtitles(T.V8, 'Dr. Brandt (Funk)', 'V8', () => this.showProtokoll()), 1200);
+      }, 1400);
+    }, 10000);
+  },
+
+  showProtokoll() {
+    const s = store.s;
+    const min = Math.round(s.playSeconds / 60);
+    const ids = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'FIN'];
+    const titel = id => (T[id] && T[id].titel) || id;
+    const p = F.prognose;
+    const rows = [
+      ['R2 Generalprobe', 'Tiefster Druck', 'P_min(6 | 1004,8) → 04:00 Uhr; Sattelpunkt bei t = 2'],
+      ['R3 Getriebe', 'Zweite Ableitung', 'p″(t) = −t + 3'],
+      ['R5 Peilantenne', 'Stärkste Peilung', 'Hochpunkt bei x = π/3 (Angabe 3)'],
+      ['R6 Signalflanke', 'Wendestellen, Sattelpunkt', '0; 1,82; π; 4,46 · Sattelpunkt (π | 3)'],
+      ['R7 Anemometer', 'Sturmspitze, stärkste Zunahme', 'P_max(4 | 129,9) → 09:00 Uhr (Angabe 2) · P_W(1,17 | 45,8) → 06:10 Uhr'],
+      ...p.fragen.map(q => ['Finale', q.art, `(${q.t.toFixed(2).replace('.', ',')} | ${p.p(q.t).toFixed(1).replace('.', ',')}) → ${String(Math.floor(q.uhr / 60)).padStart(2, '0')}:${String(q.uhr % 60).padStart(2, '0')} Uhr${q.angabe ? ' (Angabe 1)' : ''}`]),
+    ];
+    this.panel(T.protokoll_titel, el => {
+      el.innerHTML = `<div class="protokollbuch paper">
+        <h3>Stationslogbuch · Eintrag des Praktikanten</h3>
+        <p class="typewriter">Sturmwarnung gesendet um 04:30 Uhr · Spielzeit ${min} min</p>
+        <h4>Merkkarten</h4>
+        ${['K1', 'K2', 'K3', 'K4', 'K5'].map(k => { const c = CARDS[k]; return `<p class="card-line"><b>${c.title}:</b> ${c.parts.map(x => typeof x === 'number' ? `<u>${c.gaps[x]}</u>` : x).join('')}</p>`; }).join('')}
+        <h4>Berechnete Punkte</h4>
+        <table class="ptab"><tr><th>Rätsel</th><th>Gesucht</th><th>Ergebnis</th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>
+        <h4>Für die Lehrkraft</h4>
+        <table class="ptab"><tr><th>Rätsel</th><th>Fehlversuche</th><th>Hinweise (Stufe)</th></tr>${ids.map(id => `<tr><td>${titel(id)}</td><td>${s.attempts[id] || 0}</td><td>${(s.hints[id] && s.hints[id].level) || 0}</td></tr>`).join('')}</table>
+        <div class="actions">
+          <button class="brass" id="pr-print">Drucken / als PDF speichern</button>
+          <button class="brass" id="pr-bonus">${s.solved.BONUS ? 'Zusatzaufgabe ✓' : 'Zusatzaufgabe: Morgenmessung'}</button>
+        </div>
+        ${s.solved.BONUS ? '<p class="badge">Abzeichen „Morgenmessung“</p>' : ''}
+      </div>`;
+      $('#pr-print', el).addEventListener('click', () => { try { window.print(); } catch { this.toast('Drucken ist hier nicht möglich. Öffne das Spiel direkt im Browser.'); } });
+      $('#pr-bonus', el).addEventListener('click', () => this.showPuzzle('BONUS'));
+    }, 'abschluss');
   },
 
   cardAvailable(id) {
@@ -379,7 +463,7 @@ export const game = {
   ask(text, okLabel, cancelLabel, withInput = false) {
     return new Promise(resolve => {
       const d = $('#dialog');
-      d.innerHTML = `<div class="dialog-card paper"><p>${text}</p>${withInput ? '<input id="dlg-in" maxlength="12" autocomplete="off" autocapitalize="characters">' : ''}
+      d.innerHTML = `<div class="dialog-card paper"><p>${text}</p>${withInput ? '<input id="dlg-in" maxlength="24" autocomplete="off" autocapitalize="characters">' : ''}
         <div class="actions">${cancelLabel ? `<button class="brass" id="dlg-no">${cancelLabel}</button>` : ''}<button class="brass" id="dlg-ok">${okLabel}</button></div></div>`;
       d.hidden = false;
       const done = v => { d.hidden = true; d.innerHTML = ''; resolve(v); };
@@ -444,7 +528,8 @@ export const game = {
   },
 
   hintTarget() {
-    if (this.openPuzzle) return this.openPuzzle;
+    if (this.openPuzzle && T[this.openPuzzle] && T[this.openPuzzle].hints) return this.openPuzzle;
+    if (this.openPuzzle === 'WARN') return null;
     if (store.s.room === 'wachstube' && !store.s.solved.R1) return 'R1';
     if (store.s.room === 'wachstube' && !store.s.solved.R2) return 'R2';
     if (store.s.room === 'instrumentenkammer' && !store.s.solved.R3) return 'R3';
@@ -452,6 +537,7 @@ export const game = {
     if (store.s.room === 'funkraum' && !store.s.solved.R5) return 'R5';
     if (store.s.room === 'funkraum' && !store.s.solved.R6) return 'R6';
     if (store.s.room === 'plattform' && !store.s.solved.R7) return 'R7';
+    if (store.s.room === 'turm' && !store.s.solved.FIN) return 'FIN';
     return null;
   },
 
@@ -494,7 +580,7 @@ export const game = {
     if (tab === 'warnung') page.innerHTML = `<h3>Sturmwarnung</h3><p class="typewriter">Wird im Sturmlicht-Turm ausgefüllt.</p>
       <table class="warnform"><tr><th>STÄRKSTER DRUCKABFALL</th><td>${s.answers.druckabfall || '–'}</td></tr><tr><th>STURMSPITZE</th><td>${s.answers.sturmspitze || '–'}</td></tr><tr><th>RICHTUNG</th><td>${s.answers.richtung || '–'}</td></tr></table>`;
     if (tab === 'plan') {
-      const rooms = [['wachstube', 'Wachstube', true], ['instrumentenkammer', 'Instrumentenkammer', !!s.flags.kammer], ['funkraum', 'Funkraum', !!s.flags.funkraum], ['plattform', 'Messplattform', !!s.flags.plattform], ['t', 'Sturmlicht-Turm', false]];
+      const rooms = [['wachstube', 'Wachstube', true], ['instrumentenkammer', 'Instrumentenkammer', !!s.flags.kammer], ['funkraum', 'Funkraum', !!s.flags.funkraum], ['plattform', 'Messplattform', !!s.flags.plattform], ['turm', 'Sturmlicht-Turm', !!s.flags.turm]];
       page.innerHTML = `<h3>Grundriss der Station</h3><div class="plan">${rooms.map(([id, n, ok]) => `<button class="room ${ok ? 'lit' : ''} ${s.room === id ? 'here' : ''}" ${ok ? '' : 'disabled'} data-r="${id}">${n}</button>`).join('<span class="conn"></span>')}</div><p class="tiny">Erreichte Räume sind beleuchtet. Antippen führt hin.</p>`;
       page.querySelectorAll('.room.lit').forEach(b => b.addEventListener('click', () => { this.closePanel(); if (b.dataset.r !== s.room) this.goRoom(b.dataset.r); }));
     }

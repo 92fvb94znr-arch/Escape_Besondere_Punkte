@@ -39,10 +39,11 @@ export function clear() { const ls = storage(); if (ls) ls.removeItem(KEY); }
 // Bits für Fortschritt; Reihenfolge darf sich nie ändern (nur hinten anhängen).
 const BITS = ['R2', 'K1', 'W7', 'doorW8', 'kammer', 'prolog', 'R1', 'strips', 'logbook', 'i3', 'slot', 'R3', 'K2', 'r4s1', 'K3', 'R4',
   'funk', 'r5s1', 'R5', 'i9', 'r6s1', 'r6slot', 'K4', 'r6s2', 'R6', 'K5',
-  'platt', 'v6', 'R7', 'm4', 'doorM5'];
-const ROOMS = ['wachstube', 'instrumentenkammer', 'funkraum', 'plattform', 'turm'];
+  'platt', 'v6', 'R7', 'm4', 'doorM5',
+  'turm', 'q1', 'q2', 'q3', 'q4', 'q5', 'warn', 'sent', 'bonus'];
+const ROOMS = ['wachstube', 'instrumentenkammer', 'funkraum', 'plattform', 'turm', 'epilog'];
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne 0/O, 1/I
-const N = Math.ceil((31 + 3) / 5);                  // Zeichen für 31 Fortschritts-Bits + 3 Bit Raum
+const N = Math.ceil((40 + 3) / 5);                  // Zeichen für 40 Fortschritts-Bits + 3 Bit Raum
 
 function bitsOf(s) {
   const has = {
@@ -54,8 +55,10 @@ function bitsOf(s) {
     funk: !!s.flags.funkraum, r5s1: !!(s.flags.r5 && s.flags.r5.s1), R5: !!s.solved.R5, i9: !!s.flags.i9Taken,
     r6s1: !!(s.flags.r6 && s.flags.r6.s1), r6slot: !!(s.flags.r6 && s.flags.r6.slot), K4: !!s.cards.K4, r6s2: !!(s.flags.r6 && s.flags.r6.s2), R6: !!s.solved.R6, K5: !!s.cards.K5,
     platt: !!s.flags.plattform, v6: !!s.flags.v6, R7: !!s.solved.R7, m4: !!s.flags.m4Taken, doorM5: !!s.flags.doorM5,
+    turm: !!s.flags.turm, q1: !!(s.flags.fin || {}).q1, q2: !!(s.flags.fin || {}).q2, q3: !!(s.flags.fin || {}).q3, q4: !!(s.flags.fin || {}).q4, q5: !!(s.flags.fin || {}).q5,
+    warn: !!s.flags.warnOk, sent: !!s.flags.sent, bonus: !!s.solved.BONUS,
   };
-  return BITS.reduce((n, b, i) => n | (has[b] ? 1 << i : 0), 0);
+  return BITS.reduce((n, b, i) => n + (has[b] ? 2 ** i : 0), 0); // ohne Bitoperatoren: mehr als 31 Bit
 }
 
 export function encode(s) {
@@ -75,7 +78,7 @@ export function decode(code) {
   if (ALPHA[(value * 7 + 13) % 32] !== m[1][N]) return null;
   const room = ROOMS[value & 7]; if (!room) return null;
   const bits = Math.floor(value / 8);
-  const on = name => !!(bits & (1 << BITS.indexOf(name)));
+  const on = name => Math.floor(bits / 2 ** BITS.indexOf(name)) % 2 === 1;
   const s = newState();
   s.room = room;
   s.prologSeen = on('prolog');
@@ -110,5 +113,13 @@ export function decode(code) {
   if (on('R7')) { s.solved.R7 = true; s.clock = '03:45'; s.answers.sturmspitze = '09:00 Uhr, 129,9 km/h'; }
   if (on('m4')) { s.flags.m4Taken = true; if (!on('doorM5')) s.inventory.push('M4'); }
   if (on('doorM5')) s.flags.doorM5 = true;
+  if (on('turm')) { s.flags.turm = true; s.clock = '04:30'; }
+  const fin = {}; ['q1', 'q2', 'q3', 'q4', 'q5'].forEach(q => { if (on(q)) fin[q] = true; });
+  if (Object.keys(fin).length) s.flags.fin = fin;
+  if (on('q2')) s.answers.druckabfall = '04:54 Uhr';
+  if (['q1', 'q2', 'q3', 'q4', 'q5'].every(on)) s.solved.FIN = true;
+  if (on('warn')) { s.flags.warnOk = true; s.solved.WARN = true; }
+  if (on('sent')) { s.flags.sent = true; s.flags.antwort = true; s.flags.epilog = true; s.clock = '12:00'; }
+  if (on('bonus')) s.solved.BONUS = true;
   return s;
 }

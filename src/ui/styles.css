@@ -265,3 +265,50 @@ body.gust #stage .layer:first-child { animation: gust 1.2s ease-out; }
 .protokoll .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
 .protokoll input { font: 24px var(--serif); padding: 6px 8px; border: 2px solid #8a6a3c; border-radius: 6px; background: #fffaf0; color: var(--ink); }
 .protokoll .pill { font-size: 18px; padding: 6px 12px; min-height: 44px; }
+
+/* Finale */
+.fin { display: grid; grid-template-columns: 760px 1fr; gap: 20px; align-items: start; }
+.tafel { padding: 16px 20px; }
+.tafel .formula { font-size: 30px; margin: 0; }
+.hand.small { font-size: 24px; color: #2b3a5a; margin: 6px 0 0; }
+.marktext { font: 700 22px var(--serif); fill: #2a1b10; }
+.fragen { display: flex; flex-direction: column; gap: 8px; }
+.frage { background: rgba(239,230,210,.95); color: var(--ink); border-radius: 8px; padding: 8px 14px; font-size: 21px; }
+.frage p { margin: 2px 0; }
+.frage.done { background: rgba(214,232,200,.95); }
+.frage .ok { color: #2E6A2E; font-weight: 700; }
+.frage .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.frage input { font: 22px var(--serif); width: 96px; padding: 4px 8px; border: 2px solid #8a6a3c; border-radius: 6px; background: #fffaf0; }
+.frage .feedback { min-height: 0; margin: 2px 0; font-size: 20px; text-align: left; max-width: none; color: #a3271c; }
+.warnung { max-width: 900px; margin: 10px auto; padding: 30px 44px; font-size: 26px; display: flex; flex-direction: column; gap: 14px; }
+.warnung h3 { margin: 0; letter-spacing: .08em; }
+.warnung label { display: flex; flex-direction: column; font: 700 20px var(--type); letter-spacing: .06em; gap: 6px; }
+.warnung input { font: 28px var(--serif); width: 260px; padding: 8px 12px; border: 3px solid #8a6a3c; border-radius: 8px; background: #fffaf0; }
+.warnung .row { display: flex; gap: 12px; }
+.warnung .feedback { text-align: left; max-width: none; }
+body.redlight #stage::after { content: ''; position: absolute; inset: 0; background: #C8382E; mix-blend-mode: multiply; animation: redblink 2.2s infinite; pointer-events: none; z-index: 18; }
+@keyframes redblink { 0%, 100% { opacity: .35 } 20% { opacity: 0 } 40% { opacity: .35 } 60% { opacity: .35 } 70% { opacity: 0 } }
+.protokollbuch { padding: 26px 40px; font-size: 22px; max-height: 790px; overflow: auto; }
+.protokollbuch h3 { margin: 0 0 4px; } .protokollbuch h4 { margin: 14px 0 6px; font-size: 24px; }
+.card-line { margin: 4px 0; line-height: 1.4; }
+.ptab { border-collapse: collapse; width: 100%; font-size: 20px; }
+.ptab th, .ptab td { border: 1px solid #b9a77f; padding: 4px 10px; text-align: left; }
+.protokollbuch .actions { display: flex; gap: 16px; margin-top: 16px; }
+.badge { display: inline-block; margin-top: 10px; padding: 8px 18px; border-radius: 30px; background: var(--amber); font-weight: 700; }
+.bonus { display: grid; grid-template-columns: 620px 1fr; gap: 24px; align-items: start; }
+.ballonbox { padding: 22px 28px; }
+.ballonbox .task.left { color: var(--ink); font-size: 24px; }
+.ballonbox .formula { font-size: 26px; }
+.dials { display: flex; gap: 30px; margin: 10px 0 16px; }
+.dial { display: flex; align-items: center; gap: 8px; font-size: 30px; }
+.dial output { font: 700 36px var(--type); min-width: 70px; text-align: center; }
+.ballonsky { width: 100%; height: auto; }
+.ballonsky .tick { font: 18px var(--type); fill: #2a3a4a; }
+@media print {
+  body { background: #fff; overflow: visible; }
+  #stage { position: static; transform: none !important; width: auto; height: auto; background: #fff; }
+  #stage > *:not(#panel) { display: none !important; }
+  #panel { position: static; background: #fff; padding: 0; }
+  #panel .close, #panel h2, .protokollbuch .actions { display: none; }
+  .protokollbuch { max-height: none; box-shadow: none; overflow: visible; }
+}

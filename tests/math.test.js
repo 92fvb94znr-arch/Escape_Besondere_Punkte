@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, evaluate, readNumber } from '../src/math/parser.js';
-import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber, checkStreifen, checkR3Marken, checkLochkarte, checkR5Anwaerter, checkR5Winkel, checkR6Wendestellen, checkSattel, checkR7 } from '../src/math/validate.js';
-import { generalprobe, heute, streifen, lochkarte, peil, wind } from '../src/math/functions.js';
+import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber, checkStreifen, checkR3Marken, checkLochkarte, checkR5Anwaerter, checkR5Winkel, checkR6Wendestellen, checkSattel, checkR7, checkFrage, checkWarnung } from '../src/math/validate.js';
+import { generalprobe, heute, streifen, lochkarte, peil, wind, prognose, ballon } from '../src/math/functions.js';
 import { CARDS } from '../src/data/cards.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -94,7 +94,7 @@ test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
   const { newState } = await import('../src/engine/state.js');
   const s = newState(); s.prologSeen = true; s.flags.strips = true; s.solved.R1 = true; s.flags.logbook = true; s.inventory.push('W4'); s.solved.R2 = true; s.cards.K1 = true; s.flags.keyTaken = true; s.inventory.push('W7');
   const code = encode(s);
-  assert.match(code, /^SW-[A-Z2-9]{8}$/);
+  assert.match(code, /^SW-[A-Z2-9]{10}$/);
   const back = decode(code);
   assert.equal(back.solved.R2, true); assert.equal(back.solved.R1, true); assert.equal(back.cards.K1, true); assert.ok(back.inventory.includes('W7')); assert.ok(back.inventory.includes('W4'));
   assert.equal(back.clock, '23:40');
@@ -102,7 +102,7 @@ test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
   assert.equal(decode(code.toLowerCase()).solved.R2, true);
   const bad = code.slice(0, -1) + (code.at(-1) === 'A' ? 'B' : 'A');
   assert.equal(decode(bad), null);
-  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1ABCDE', 'SW-ABCDEFGHJ', 'SW-ABCDEFG']) assert.equal(decode(c), null, c);
+  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1ABCDEFG', 'SW-ABCDEFGHJKL', 'SW-ABCDEFGHJ']) assert.equal(decode(c), null, c);
   const k = newState(); k.room = 'instrumentenkammer'; Object.assign(k.solved, { R1: true, R2: true, R3: true, R4: true }); Object.assign(k.cards, { K1: true, K2: true, K3: true });
   Object.assign(k.flags, { strips: true, logbook: true, keyTaken: true, doorW8: true, kammer: true, i3Taken: true, r3: { slot: true }, r4: { step1: true } }); k.prologSeen = true; k.inventory = ['W4'];
   const kb = decode(encode(k));
@@ -116,6 +116,9 @@ test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
   const g = JSON.parse(JSON.stringify(f)); g.room = 'plattform'; g.solved.R7 = true; Object.assign(g.flags, { plattform: true, v6: true, m4Taken: true });
   const gb = decode(encode(g));
   assert.equal(gb.room, 'plattform'); assert.equal(gb.clock, '03:45'); assert.equal(gb.answers.sturmspitze, '09:00 Uhr, 129,9 km/h'); assert.ok(gb.inventory.includes('M4'));
+  const e = JSON.parse(JSON.stringify(g)); e.room = 'epilog'; Object.assign(e.flags, { turm: true, fin: { q1: true, q2: true, q3: true, q4: true, q5: true }, warnOk: true, sent: true }); e.solved.BONUS = true;
+  const eb = decode(encode(e));
+  assert.equal(eb.room, 'epilog'); assert.equal(eb.solved.FIN, true); assert.equal(eb.answers.druckabfall, '04:54 Uhr'); assert.equal(eb.flags.sent, true); assert.equal(eb.solved.BONUS, true); assert.equal(eb.clock, '12:00');
   const fresh = decode(encode(newState()));
   assert.equal(fresh.solved.R2, undefined);
 });
@@ -254,4 +257,43 @@ test('R7: Messprotokoll', () => {
   assert.equal(mod({ ws: ['1,17'] }), 'wendestellen');
   assert.equal(mod({ spitzeT: '4,5' }), 'spitzeT');
   assert.equal(mod({ zunahmeUhr: '6.10' }), 'uhrUnlesbar');
+});
+
+test('Finale: Prognosefunktion und Punkte', () => {
+  const h = 1e-5, d = (f, x) => (f(x + h) - f(x - h)) / (2 * h);
+  for (const x of [-0.5, 1.9, 4, 7.1, 9, 10.5]) { near(d(prognose.p, x), prognose.dp(x), 1e-5); near(d(prognose.dp, x), prognose.ddp(x), 1e-5); near(d(prognose.ddp, x), prognose.dddp(x), 1e-5); }
+  const [q1, q2, q3, q4, q5] = prognose.fragen;
+  near(prognose.p(q1.t), 1005, 1e-9); assert.ok(prognose.ddp(q1.t) < 0);
+  near(prognose.ddp(q2.t), 0, 1e-9); assert.ok(prognose.dddp(q2.t) > 0); near(prognose.p(q2.t), 999.809, 1e-3);
+  near(prognose.p(q3.t), 991.392, 1e-9); assert.ok(prognose.ddp(q3.t) > 0);
+  near(prognose.ddp(q4.t), 0, 1e-9); assert.ok(prognose.dddp(q4.t) < 0); near(prognose.p(q4.t), 991.602, 1e-3);
+  near(prognose.dp(q5.t), 0, 1e-12); near(prognose.ddp(q5.t), 0, 1e-12); assert.ok(prognose.dddp(q5.t) !== 0); near(prognose.p(q5.t), 991.878, 1e-9);
+  // stärkster Abfall auf der Tafel (t −1 … 11) bei q2
+  let best = 0, bestT = 0; for (let i = 0; i <= 12000; i++) { const t = -1 + i / 1000; if (prognose.dp(t) < best) { best = prognose.dp(t); bestT = t; } }
+  near(bestT, q2.t, 2e-3);
+  // Uhrzeiten
+  for (const q of prognose.fragen) near(q.uhr, Math.round(180 + q.t * 60), 1);
+});
+
+test('Finale: Sachfragen und Warnformular', () => {
+  const [q1, q2, q3] = prognose.fragen, alle = prognose.fragen;
+  assert.equal(checkFrage(q2, alle, '999,8', '1,90', '04:54', prognose.p).ok, true);
+  assert.equal(checkFrage(q2, alle, '991,4', '6', '09:00', prognose.p).code, 'verwechselt:q3');
+  assert.equal(checkFrage(q2, alle, '999,8', '1,90', '04:19', prognose.p).code, 'minuten');
+  assert.equal(checkFrage(q2, alle, '999,8', '1,90', '4.90', prognose.p).code, 'minuten');
+  assert.equal(checkFrage(q2, alle, '999,8', '1,90', '04:53', prognose.p).ok, true);
+  assert.equal(checkFrage(q3, alle, '991,9', '9', '', prognose.p).code, 'verwechselt:q5');
+  assert.equal(checkFrage(q3, alle, '991,4', '6', '', prognose.p).ok, true);
+  assert.equal(checkFrage(q3, alle, '990', '6', '', prognose.p).code, 'wert');
+  assert.equal(checkFrage(q1, alle, '1005', '0', '', prognose.p).ok, true);
+  assert.equal(checkWarnung({ druckabfall: '04:54', spitzeUhr: '09:00', spitzeV: '129,9', richtung: 'pi/3' }).ok, true);
+  assert.deepEqual(checkWarnung({ druckabfall: '09:00', spitzeUhr: '09:00', spitzeV: '129,9', richtung: '60' }).fehler, ['druckabfall', 'richtung']);
+});
+
+test('Bonus: Wetterballon', () => {
+  const { b, c } = ballon.loesung, h = ballon.h(b, c), d = 1e-5;
+  near((h(2 + d) - h(2 - d)) / (2 * d), 0, 1e-6);
+  near((h(2 + d) - 2 * h(2) + h(2 - d)) / (d * d), 0, 1e-3);
+  near(h(2), 8, 1e-12);
+  for (let t = 0; t <= 4; t += 0.05) assert.ok((h(t + d) - h(t - d)) / (2 * d) >= -1e-9, 'steigt nie ab');
 });

@@ -244,6 +244,61 @@ export function plattform(st = { flags: {}, solved: {} }) {
 </svg>`;
 }
 
+/** Sturmlicht-Turm (Platzhalter für H5) */
+export function turm(st = { flags: {}, solved: {} }) {
+  const f = st.flags || {}, sv = st.solved || {};
+  const sent = !!f.sent;
+  return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${defs}
+  <defs><radialGradient id="tm-red" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#C8382E" stop-opacity="0.55"/><stop offset="1" stop-color="#C8382E" stop-opacity="0"/></radialGradient>
+  <linearGradient id="tm-beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff5a4a" stop-opacity="0.7"/><stop offset="1" stop-color="#ff5a4a" stop-opacity="0"/></linearGradient></defs>
+  <rect width="1920" height="1080" fill="#14110e"/>
+  <!-- Fensterband mit Talblick -->
+  <rect x="120" y="160" width="1680" height="420" fill="url(#a-sky)"/>
+  <path d="M120 460 L420 380 L700 430 L960 360 L1260 420 L1520 370 L1800 430 V580 H120Z" fill="#1d2f42"/>
+  ${[[820,520],[850,530],[880,522],[930,535],[980,526],[1040,532]].map(([x,y]) => `<rect x="${x}" y="${y}" width="7" height="6" fill="#E8A24A"/>`).join('')}
+  ${f.antwort ? '<circle cx="935" cy="528" r="10" fill="#fff4c2"><animate attributeName="opacity" values="1;0.1;1" dur="1.1s" repeatCount="indefinite"/></circle><circle cx="935" cy="528" r="40" fill="#fff4c2" opacity="0.25"/>' : ''}
+  ${[120, 540, 960, 1380, 1800].map(x => `<rect x="${x - 10}" y="150" width="20" height="440" fill="#3a2414"/>`).join('')}<rect x="110" y="150" width="1700" height="18" fill="#3a2414"/><rect x="110" y="572" width="1700" height="26" fill="#4a2f1a"/>
+  <path d="M120 560 q200 -30 400 0 t400 -10 t400 10 t400 -5 V590 H120Z" fill="#e6eef5" opacity="0.8"/>
+  <!-- Boden, Wand -->
+  <rect y="598" width="1920" height="482" fill="#2a1b10"/><rect y="598" width="1920" height="482" fill="url(#a-planks)" opacity="0.5"/>
+  <!-- Prognosetafel T1 -->
+  <g><rect x="270" y="330" width="380" height="300" fill="#efe6d2" stroke="#5A3A22" stroke-width="14"/>
+    ${Array.from({ length: 9 }, (_, i) => `<line x1="${290 + i * 42}" y1="345" x2="${290 + i * 42}" y2="615" stroke="#c9d6c4"/>`).join('')}
+    <path d="M285 420 C330 380 360 470 420 520 S520 590 560 570 S610 560 640 540" fill="none" stroke="#6B3FA0" stroke-width="4"/>
+    ${['q1','q2','q3','q4','q5'].map((q, i) => (f.fin || {})[q] ? `<circle cx="${[300,345,480,520,560][i]}" cy="${[410,455,585,580,570][i]}" r="8" fill="#B08D57" stroke="#2a1b10" stroke-width="2"/>` : '').join('')}
+    <rect x="300" y="322" width="24" height="16" fill="url(#a-brass)"/><rect x="596" y="322" width="24" height="16" fill="url(#a-brass)"/><rect x="440" y="630" width="20" height="160" fill="#3a2414"/></g>
+  <!-- Signalscheinwerfer T4 -->
+  <g><rect x="910" y="700" width="100" height="160" fill="#2a2a2e"/><ellipse cx="960" cy="860" rx="120" ry="24" fill="#1d1d20"/>
+    <rect x="840" y="540" width="240" height="170" rx="30" fill="#34343a" stroke="#1d1d20" stroke-width="6"/>
+    <circle cx="960" cy="625" r="70" fill="${sent ? '#ff5a4a' : '#1a1a1e'}" stroke="url(#a-brass)" stroke-width="8"/>
+    ${[0,1,2,3,4].map(i => `<rect x="${898 + i * 26}" y="560" width="12" height="130" fill="#26262b" opacity="${sent ? 0.35 : 0.9}"/>`).join('')}
+    ${sent ? '<path d="M1030 600 L1800 360 L1800 500 L1030 650Z" fill="url(#tm-beam)"><animate attributeName="opacity" values="1;0.15;1;1;0.15;1" dur="2.2s" repeatCount="indefinite"/></path><circle cx="960" cy="625" r="300" fill="url(#tm-red)"><animate attributeName="opacity" values="1;0.3;1;1;0.3;1" dur="2.2s" repeatCount="indefinite"/></circle>' : ''}</g>
+  <!-- Stehpult mit Warnformular T2 und Hebel T3 -->
+  <g><path d="M1240 600 L1460 600 L1440 660 L1260 660Z" fill="#5A3A22"/><rect x="1330" y="660" width="40" height="200" fill="#3a2414"/>
+    <rect x="1280" y="594" width="140" height="40" fill="${f.warnOk ? '#f6efdc' : '#e6d9ba'}" transform="rotate(-6 1350 614)"/><circle cx="1300" cy="580" r="40" fill="url(#a-lampglow)"/>
+    <rect x="1530" y="720" width="80" height="140" rx="8" fill="url(#a-brass)"/><rect x="1555" y="735" width="30" height="110" rx="6" fill="#2a1b10"/>
+    <g transform="rotate(${sent ? 35 : -35} 1570 830)"><rect x="1563" y="690" width="14" height="140" rx="6" fill="#9a2a22"/><circle cx="1570" cy="690" r="22" fill="#C8382E" stroke="#5a1a14" stroke-width="4"/></g>
+    ${f.warnOk ? '' : '<circle cx="1570" cy="830" r="9" fill="#888"/><path d="M1570 830 l30 30" stroke="#888" stroke-width="3"/>'}</g>
+  <!-- Signaltabelle (Deko-Info) -->
+  <g><rect x="1660" y="640" width="150" height="190" fill="#e6d9ba" stroke="#5A3A22" stroke-width="6"/>${[0,1,2,3,4,5].map(i => `<rect x="1680" y="${665 + i * 25}" width="${60 + (i % 3) * 25}" height="8" fill="#8a7a5a"/>`).join('')}</g>
+  <rect width="1920" height="1080" fill="url(#a-vignette)"/>
+</svg>`;
+}
+
+/** Epilog: Vormittag nach dem Sturm (Platzhalter für H6) */
+export function epilog() {
+  return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${defs}
+  <defs><linearGradient id="ep-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2e0"/><stop offset="1" stop-color="#d9ecfa"/></linearGradient></defs>
+  <rect width="1920" height="1080" fill="url(#ep-sky)"/><circle cx="1500" cy="250" r="70" fill="#fff8de"/><circle cx="1500" cy="250" r="220" fill="#fff8de" opacity="0.25"/>
+  <path d="M0 620 L300 470 L560 540 L820 420 L1080 520 L1360 400 L1640 500 L1920 430 V1080 H0Z" fill="#f4f8fb"/>
+  <path d="M0 620 L300 470 L560 540 L820 420 L1080 520 L1360 400 L1640 500 L1920 430" fill="none" stroke="#c6d6e4" stroke-width="6"/>
+  ${[[760,760],[800,775],[850,765],[905,780],[960,770],[1010,785]].map(([x,y]) => `<g><rect x="${x}" y="${y}" width="34" height="26" fill="#8a5a3a"/><path d="M${x - 4} ${y} L${x + 17} ${y - 16} L${x + 38} ${y}Z" fill="#fff"/><rect x="${x + 22}" y="${y - 20}" width="6" height="12" fill="#6a4a3a"/></g>`).join('')}
+  ${[0,1,2].map(i => `<path d="M${830 + i * 70} ${740 - i * 6} q10 -30 -4 -60 q-14 -30 6 -60" fill="none" stroke="#fff" stroke-width="6" opacity="0.6"/>`).join('')}
+  <path d="M1060 800 L1380 520" stroke="#444" stroke-width="3"/><rect x="1040" y="790" width="40" height="26" fill="#C8382E"/>
+  <rect x="0" y="0" width="140" height="1080" fill="#3a2414"/><rect x="1780" y="0" width="140" height="1080" fill="#3a2414"/><rect x="0" y="960" width="1920" height="120" fill="#4a2f1a"/>
+</svg>`;
+}
+
 /** Schlüssel am Haken (für den Fall, dass O1 als Bild vorliegt) */
 export function keyOnHook() {
   return `<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}<g><circle cx="1315" cy="520" r="6" fill="url(#a-brass)"/><path d="M1315 526 v60" stroke="url(#a-brass)" stroke-width="9"/><path d="M1315 586 h18 M1315 572 h12" stroke="url(#a-brass)" stroke-width="7"/><circle cx="1315" cy="520" r="20" fill="none" stroke="url(#a-brass)" stroke-width="7"/><rect x="1290" y="600" width="50" height="26" rx="5" fill="#B08D57"/></g></svg>`;

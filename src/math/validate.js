@@ -164,3 +164,32 @@ export function checkR7(form, w) {
   if (Math.abs(zu - w.zunahme.uhr) > 5) return { ok: false, code: 'zunahmeUhr', teil: 3 };
   return { ok: true };
 }
+
+/** Finale: eine Sachfrage. Erkennt Verwechslungen mit anderen besonderen Punkten. */
+export function checkFrage(frage, alle, pIn, tIn, uhrIn, pFn) {
+  const t = readNumber(tIn), p = readNumber(pIn);
+  if (t === null || p === null) return { ok: false, code: 'unlesbar' };
+  if (Math.abs(t - frage.t) > 0.02) {
+    const andere = alle.find(f => Math.abs(t - f.t) <= 0.02);
+    return { ok: false, code: andere ? 'verwechselt:' + andere.id : 'stelle' };
+  }
+  if (Math.abs(p - pFn(frage.t)) > 0.1) return { ok: false, code: 'wert' };
+  if (frage.angabe) {
+    const raw = String(uhrIn ?? '').trim();
+    if (/^0?4\s*[:.,]\s*(90|9)$/.test(raw) || readTime(raw) === 4 * 60 + 19) return { ok: false, code: 'minuten' };
+    const u = readTime(raw);
+    if (u === null) return { ok: false, code: 'uhrUnlesbar' };
+    if (Math.abs(u - frage.uhr) > 2) return { ok: false, code: 'uhr' };
+  }
+  return { ok: true };
+}
+
+/** Warnformular: drei Angaben, vom Spieler selbst übertragen */
+export function checkWarnung(f) {
+  const fehler = [];
+  const u1 = readTime(f.druckabfall); if (u1 === null || Math.abs(u1 - 294) > 2) fehler.push('druckabfall');
+  const u2 = readTime(f.spitzeUhr); const v = readNumber(f.spitzeV);
+  if (u2 === null || Math.abs(u2 - 540) > 5 || v === null || Math.abs(v - 129.9) > 0.2) fehler.push('sturmspitze');
+  const r = readNumber(f.richtung); if (r === null || Math.abs(r - Math.PI / 3) > 0.01) fehler.push('richtung');
+  return { ok: fehler.length === 0, fehler };
+}

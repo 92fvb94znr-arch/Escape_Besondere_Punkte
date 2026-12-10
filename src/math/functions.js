@@ -74,3 +74,25 @@ export const wind = {
   wendestellen: [4 - 2 * Math.SQRT2, 4 + 2 * Math.SQRT2],
   zunahme: { t: 4 - 2 * Math.SQRT2, uhr: 6 * 60 + 10 },
 };
+
+/** Finale – Druckprognose, t in Stunden nach 03:00 Uhr, p in hPa */
+const W1 = (9 - 3 * Math.sqrt(3)) / 2, W2 = (9 + 3 * Math.sqrt(3)) / 2;
+export const prognose = {
+  p: t => 0.002 * t ** 5 - 0.06 * t ** 4 + 0.63 * t ** 3 - 2.43 * t ** 2 + 1005,
+  dp: t => 0.01 * t * (t - 6) * (t - 9) ** 2,
+  ddp: t => 0.04 * t ** 3 - 0.72 * t ** 2 + 3.78 * t - 4.86,
+  dddp: t => 0.12 * t ** 2 - 1.44 * t + 3.78,
+  term: 'p(t) = 0,002t⁵ − 0,06t⁴ + 0,63t³ − 2,43t² + 1005',
+  startHour: 3,
+  // Sachfragen: Punkt, Art, Uhrzeit in Minuten nach Mitternacht
+  fragen: [
+    { id: 'q1', text: 'Wann war der Luftdruck vor dem Sturm am höchsten?', t: 0, art: 'Hochpunkt', uhr: 180 },
+    { id: 'q2', text: 'Wann fällt der Druck am stärksten?', t: W1, art: 'Rechts-links-Wendepunkt', uhr: 294, angabe: true },
+    { id: 'q3', text: 'Wann ist das Tief erreicht, und wie tief fällt der Druck?', t: 6, art: 'Tiefpunkt', uhr: 540 },
+    { id: 'q4', text: 'Nach dem Tief steigt der Druck. Wann steigt er am stärksten?', t: W2, art: 'Links-rechts-Wendepunkt', uhr: 606 },
+    { id: 'q5', text: 'Wann kommt der Anstieg kurz zum Stillstand, ohne dass der Druck wieder fällt?', t: 9, art: 'Sattelpunkt', uhr: 720 },
+  ],
+};
+
+/** Bonus – Wetterballon h(t) = t³ + b·t² + c·t (h in 100 m, t in 10 min) */
+export const ballon = { h: (b, c) => t => t ** 3 + b * t * t + c * t, loesung: { b: -6, c: 12 } };
