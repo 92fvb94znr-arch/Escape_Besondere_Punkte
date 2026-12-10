@@ -16,4 +16,7 @@ export const VOICE_TIMING = {
   V7: [0, 4.97],
   V8: [0, 6.13, 11.81],
 };
+// Geräusche (ElevenLabs Sound Effects, geschnitten und normalisiert) unter assets/sfx/<ID>.mp3.
+// In der gebündelten Fassung stecken sie direkt in index.html, damit sie auch per Doppelklick laufen.
+export const SFX_FILES = ['radio', 'static', 'radio_lost', 'wind', 'gust', 'pickup', 'right', 'wrong', 'card', 'door', 'ratchet', 'shutter', 'chime4'];
 export const IMAGE_FILES = [];

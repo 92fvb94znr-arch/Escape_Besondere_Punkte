@@ -145,7 +145,7 @@ export const game = {
     this.renderRoom();
     AUDIO.startWind(0.3);
     if (!state.prologSeen) {
-      this.subtitles(T.V1, 'Dr. Brandt (Funk)', 'V1', () => store.set(s => { s.prologSeen = true; }));
+      setTimeout(() => this.subtitles(T.V1, 'Dr. Brandt (Funk)', 'V1', () => store.set(s => { s.prologSeen = true; })), 700);
     }
   },
 
@@ -516,7 +516,7 @@ export const game = {
     const timed = () => {                          // ohne Aufnahme bzw. nach ihrem Ende: Zeit nach Textlänge
       clearTimeout(this._sub);
       if (i >= lines.length) return end();
-      render(); AUDIO.sfx('radio');
+      render(); AUDIO.sfx(/Rauschen/.test(lines[i]) ? 'radio_lost' : 'radio');
       this._sub = setTimeout(() => { i++; timed(); }, Math.max(3500, lines[i].length * 60));
     };
     const toTimed = () => { if (!synced) return; synced = false; if (a) { a.ontimeupdate = a.onended = a.onerror = null; } i++; timed(); };
