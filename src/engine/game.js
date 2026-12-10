@@ -95,6 +95,7 @@ export const game = {
         ${loaded && loaded.error ? `<p class="saveinfo warn">${T.spielstand_alt}</p>` : ''}
         ${!SAVE.canSave() ? `<p class="saveinfo warn">Dieser Browser kann nicht speichern (z. B. privates Surfen). Notiere dir den Spielstand-Code im Notizbuch.</p>` : ''}
         <button class="linklike" id="btn-code">Spielstand-Code eingeben</button>
+        ${this.teacherRequested() ? '<button class="linklike" id="btn-teacher">Lehrkraft-Modus</button>' : ''}
         <p class="tiny">Ton empfohlen · Taschenrechner: ClassPad erlaubt</p>
       </div>`;
     el.hidden = false;
@@ -103,6 +104,7 @@ export const game = {
       SAVE.clear(); this.begin(newState());
     });
     if (hasSave) $('#btn-continue').addEventListener('click', () => this.begin(loaded.state));
+    $('#btn-teacher')?.addEventListener('click', () => this.teacherMode());
     $('#btn-code').addEventListener('click', async () => {
       const c = await this.ask('Spielstand-Code eingeben (z. B. SW-ABC):', 'Laden', 'Abbrechen', true);
       if (c == null || c === false) return;
@@ -110,6 +112,28 @@ export const game = {
       if (!st) { await this.ask(T.code_ungueltig, 'OK'); return; }
       this.begin(st);
     });
+  },
+
+  /** Lehrkraft-Modus: Adresse mit ?lehrkraft oder #lehrkraft aufrufen */
+  teacherRequested() { return /[?&]lehrkraft\b/.test(location.search) || location.hash === '#lehrkraft'; },
+
+  async teacherMode() {
+    const pw = await this.ask('Lehrkraft-Modus: Kennwort eingeben', 'Öffnen', 'Abbrechen', true);
+    if (pw == null || pw === false) return;
+    if (!SAVE.kennwortOk(pw)) { await this.ask('Das Kennwort stimmt nicht.', 'OK'); return; }
+    const d = $('#dialog');
+    const names = { wachstube: 'Wachstube (R1, R2)', instrumentenkammer: 'Instrumentenkammer (R3, R4)', funkraum: 'Funkraum (R5, R6)', plattform: 'Messplattform (R7)', turm: 'Sturmlicht-Turm (Finale)', epilog: 'Epilog und Abschlussprotokoll' };
+    d.innerHTML = `<div class="dialog-card paper"><h3>Lehrkraft-Modus</h3><p>Spiel am Anfang eines Raums starten. Alle vorherigen Rätsel gelten als gelöst. Der bisherige Spielstand auf diesem Gerät wird überschrieben.</p>
+      <div class="teacher-rooms">${SAVE.PRESET_ROOMS.map(r => `<button class="brass small" data-room="${r}">${names[r]}</button>`).join('')}</div>
+      <div class="actions"><button class="brass" id="dlg-no">Schließen</button></div></div>`;
+    d.hidden = false;
+    $('#dlg-no', d).addEventListener('click', () => { d.hidden = true; d.innerHTML = ''; });
+    d.querySelectorAll('[data-room]').forEach(b => b.addEventListener('click', () => {
+      d.hidden = true; d.innerHTML = '';
+      const st = SAVE.presetFor(b.dataset.room);
+      this.begin(st);
+      if (b.dataset.room === 'epilog') setTimeout(() => this.showProtokoll(), 300);
+    }));
   },
 
   begin(state) {

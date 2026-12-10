@@ -449,6 +449,37 @@ def run(p, label, viewport, touch, url):
     if errors: print('  Fehler:', errors[:5])
     b.close()
 
+def extra(p, port):
+    """Offline-Betrieb und Lehrkraft-Modus der gebündelten Fassung."""
+    b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1440, 'height': 900}); page = ctx.new_page()
+    errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(f'http://localhost:{port}/dist/index.html?test')
+    page.wait_for_selector('#btn-new')
+    ready = page.evaluate("navigator.serviceWorker.ready.then(() => true)")
+    page.wait_for_timeout(800)
+    check('offline: Service Worker aktiv', ready)
+    ctx.set_offline(True)
+    page.reload(); page.wait_for_selector('#btn-new', timeout=10000)
+    check('offline: Spiel lädt ohne Netz', page.locator('.title-card h1').inner_text().startswith('Sturmwarnung'))
+    page.click('#btn-new'); page.wait_for_timeout(500)
+    check('offline: Spiel startet ohne Netz', page.evaluate("window.__game.store.s.room") == 'wachstube')
+    ctx.set_offline(False)
+    # Lehrkraft-Modus
+    page.goto(f'http://localhost:{port}/dist/index.html?test&lehrkraft'); page.wait_for_selector('#btn-teacher')
+    page.click('#btn-teacher'); page.fill('#dlg-in', 'falsch'); page.click('#dlg-ok')
+    check('lehrkraft: falsches Kennwort abgelehnt', 'stimmt nicht' in page.locator('#dialog').inner_text())
+    page.click('#dlg-ok')
+    page.click('#btn-teacher'); page.fill('#dlg-in', 'Hoher Kamm'); page.click('#dlg-ok')
+    check('lehrkraft: Raumauswahl erscheint', page.locator('[data-room]').count() == 6)
+    page.click('[data-room="turm"]'); page.wait_for_timeout(600)
+    st = page.evaluate('window.__game.store.s')
+    check('lehrkraft: Sprung in den Turm mit Vorgeschichte', st['room'] == 'turm' and st['solved'].get('R7') and st['answers'].get('richtung') == 'π/3' and st['clock'] == '04:30')
+    page.goto(f'http://localhost:{port}/dist/index.html'); page.wait_for_selector('#btn-new')
+    check('veröffentlichte Fassung ohne Test-Zugriff', page.evaluate('typeof window.__game') == 'undefined')
+    check('offline/lehrkraft: keine JavaScript-Fehler', not errors)
+    if errors: print('  Fehler:', errors[:3])
+    b.close()
+
 def main():
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
@@ -457,7 +488,8 @@ def main():
             url = f'http://localhost:{PORT}/index.html'
             run(p, 'desktop', {'width': 1920, 'height': 1080}, False, url)
             run(p, 'ipad', {'width': 1180, 'height': 820}, True, url)
-            run(p, 'bundle-desktop', {'width': 1440, 'height': 900}, False, f'http://localhost:{PORT}/dist/index.html')
+            run(p, 'bundle-desktop', {'width': 1440, 'height': 900}, False, f'http://localhost:{PORT}/dist/index.html?test')
+            extra(p, PORT)
     finally:
         srv.terminate()
     failed = [n for n, ok in results if not ok]

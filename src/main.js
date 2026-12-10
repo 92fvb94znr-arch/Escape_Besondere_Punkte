@@ -28,4 +28,10 @@ function snow() {
 
 game.init();
 snow();
-window.__game = game; // für automatische Tests und den späteren Lehrkraft-Modus
+// Zugriff für automatische Tests – in der veröffentlichten Fassung nur mit ?test in der Adresse
+if (typeof __BUNDLE__ === 'undefined' || /[?&]test\b/.test(location.search)) window.__game = game;
+
+// Offline-Betrieb: nur in der gebündelten Fassung auf einem Webserver (nicht im Artifact, nicht per Doppelklick)
+if (typeof __BUNDLE__ !== 'undefined' && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* z. B. in eingebetteten Seiten gesperrt */ }
+}

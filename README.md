@@ -3,7 +3,7 @@
 Browserbasiertes Mathe-Escape-Game für den Grundkurs Mathematik Klasse 11 (Gymnasium Sachsen):
 besondere Punkte mithilfe der Ableitung (Extrem-, Wende- und Sattelpunkte), Einführung von f'' und f'''.
 
-**Stand:** Prototyp (Phase 4.2) – Wachstube mit Rätsel R2 „Das Zeitschloss“.
+**Stand:** Phase 5 abgeschlossen – vollständig spielbar (fünf Räume, sieben Rätsel, Finale, Epilog, Bonus). Anleitung für Lehrkräfte: [docs/ANLEITUNG.md](docs/ANLEITUNG.md).
 
 ## Starten
 
@@ -13,7 +13,8 @@ besondere Punkte mithilfe der Ableitung (Extrem-, Wende- und Sattelpunkte), Einf
 ## Tests
 
 - `npm test` – Mathematik (Parser, Prüfregeln, Funktionen, Merkkarten, Spielstand-Code)
-- `python3 tests/e2e/play.py` – Durchspielen mit Playwright/Chromium auf Desktop- und iPad-Größe (Touch-Emulation); Screenshots in `tests/e2e/shots/`
+- `python3 tests/e2e/play.py` – komplettes Durchspielen mit Playwright/Chromium auf Desktop- und iPad-Größe (Touch-Emulation), dazu Offline-Betrieb und Lehrkraft-Modus; Screenshots in `tests/e2e/shots/`
+- `npm run zip` – Offline-Paket `sturmwarnung-offline.zip`
 
 ## Struktur
 

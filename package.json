@@ -10,7 +10,8 @@
   "scripts": {
     "test": "node --test tests/*.test.js",
     "build": "node tools/build.mjs",
-    "serve": "python3 -m http.server 8080"
+    "serve": "python3 -m http.server 8080",
+    "zip": "npm run build && cd dist && python3 -m zipfile -c ../sturmwarnung-offline.zip index.html sw.js manifest.webmanifest icon.svg"
   },
   "repository": {
     "type": "git",

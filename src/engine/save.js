@@ -123,3 +123,41 @@ export function decode(code) {
   if (on('bonus')) s.solved.BONUS = true;
   return s;
 }
+
+// ---- Lehrkraft-Modus: Spielstand am Anfang eines Raums ---------------------
+export const PRESET_ROOMS = ['wachstube', 'instrumentenkammer', 'funkraum', 'plattform', 'turm', 'epilog'];
+export function presetFor(room) {
+  const s = newState(); s.prologSeen = true;
+  const i = PRESET_ROOMS.indexOf(room); if (i < 0) return s;
+  const set = (o, keys) => keys.forEach(k => { o[k] = true; });
+  if (i >= 1) {
+    set(s.solved, ['R1', 'R2']); set(s.cards, ['K1']); Object.assign(s.flags, { strips: true, logbook: true, keyTaken: true, doorW8: true, kammer: true });
+    s.inventory = ['W4']; s.clock = '23:40';
+  }
+  if (i >= 2) {
+    set(s.solved, ['R3', 'R4']); set(s.cards, ['K2', 'K3']); Object.assign(s.flags, { i3Taken: true, r3: { slot: true, marksOk: true }, r4: { step1: true }, funkraum: true, v4seen: true });
+    s.clock = '01:15';
+  }
+  if (i >= 3) {
+    set(s.solved, ['R5', 'R6']); set(s.cards, ['K4', 'K5']); Object.assign(s.flags, { r5: { s1: true }, i9Taken: true, r6: { s1: true, slot: true, s2: true }, hatch: true, plattform: true });
+    s.answers.richtung = 'π/3'; s.clock = '02:30';
+  }
+  if (i >= 4) {
+    set(s.solved, ['R7']); Object.assign(s.flags, { v6: true, m4Taken: true, doorM5: true, turm: true });
+    s.answers.sturmspitze = '09:00 Uhr, 129,9 km/h'; s.clock = '04:30';
+  }
+  if (i >= 5) {
+    set(s.solved, ['FIN', 'WARN']); Object.assign(s.flags, { fin: { q1: true, q2: true, q3: true, q4: true, q5: true }, warnOk: true, sent: true, antwort: true, epilog: true });
+    s.answers.druckabfall = '04:54 Uhr'; s.clock = '12:00';
+  }
+  s.room = room;
+  return s;
+}
+
+/** Einfacher Prüfwert für das Lehrkraft-Kennwort (kein echter Schutz, nur gegen zufälliges Öffnen). */
+export function kennwortOk(eingabe) {
+  const norm = String(eingabe || '').toLowerCase().replace(/\s+/g, '');
+  let h = 5381; for (const ch of norm) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0;
+  return h === KENNWORT_HASH;
+}
+const KENNWORT_HASH = 1418889751; // Kennwort: „Hoher Kamm“ (Groß-/Kleinschreibung und Leerzeichen egal)

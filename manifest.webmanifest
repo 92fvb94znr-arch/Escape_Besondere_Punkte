@@ -1,0 +1,10 @@
+{
+  "name": "Sturmwarnung – Die letzte Messung",
+  "short_name": "Sturmwarnung",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0806",
+  "theme_color": "#0b0806",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

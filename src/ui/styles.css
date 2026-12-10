@@ -312,3 +312,6 @@ body.redlight #stage::after { content: ''; position: absolute; inset: 0; backgro
   #panel .close, #panel h2, .protokollbuch .actions { display: none; }
   .protokollbuch { max-height: none; box-shadow: none; overflow: visible; }
 }
+
+.teacher-rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 24px; }
+.dialog-card h3 { margin: 0 0 8px; }

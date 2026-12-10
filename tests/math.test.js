@@ -297,3 +297,16 @@ test('Bonus: Wetterballon', () => {
   near(h(2), 8, 1e-12);
   for (let t = 0; t <= 4; t += 0.05) assert.ok((h(t + d) - h(t - d)) / (2 * d) >= -1e-9, 'steigt nie ab');
 });
+
+test('Lehrkraft-Modus: Vorgaben je Raum und Kennwort', async () => {
+  const { presetFor, PRESET_ROOMS, encode, decode, kennwortOk } = await import('../src/engine/save.js');
+  for (const r of PRESET_ROOMS) {
+    const s = presetFor(r);
+    assert.equal(s.room, r);
+    const back = decode(encode(s));
+    assert.equal(back.room, r, r);
+    assert.deepEqual(Object.keys(back.solved).sort(), Object.keys(s.solved).sort(), r);
+  }
+  assert.equal(presetFor('turm').answers.sturmspitze, '09:00 Uhr, 129,9 km/h');
+  assert.equal(kennwortOk('Hoher Kamm'), true); assert.equal(kennwortOk('hoherkamm'), true); assert.equal(kennwortOk('sturm'), false);
+});
