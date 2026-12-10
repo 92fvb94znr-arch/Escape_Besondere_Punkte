@@ -137,6 +137,12 @@ def run(p, label, viewport, touch, url):
     # Neu laden → Fortsetzen
     page.reload(); page.wait_for_selector('#btn-continue')
     check(f'{label}: Startbildschirm bietet Fortsetzen', 'Stationsuhr 23:40' in page.locator('.saveinfo').inner_text())
+    tap('#btn-new')
+    check(f'{label}: Neues Spiel fragt nach', page.locator('#dialog .dialog-card').is_visible())
+    tap('#dlg-no')
+    tap('#btn-code'); page.fill('#dlg-in', 'SW-XXX'); tap('#dlg-ok')
+    check(f'{label}: falscher Code wird abgelehnt', 'ungültig' in page.locator('#dialog').inner_text())
+    tap('#dlg-ok')
     tap('#btn-continue'); page.wait_for_timeout(300)
     check(f'{label}: Tür bleibt nach Neuladen offen', page.locator('#overlays svg').count() == 2)
     # Raumwechsel

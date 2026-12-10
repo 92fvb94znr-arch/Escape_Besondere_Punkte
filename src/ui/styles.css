@@ -153,3 +153,9 @@ b.filled { color: #2E7D32; }
 body.portrait #rotate { display: flex; position: fixed; inset: 0; z-index: 100; background: #0b0806; color: var(--paper); align-items: center; justify-content: center; font: 28px var(--serif); text-align: center; padding: 40px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Dialog */
+#dialog { position: absolute; inset: 0; z-index: 80; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+.dialog-card { width: 820px; padding: 44px 54px; font-size: 30px; line-height: 1.45; }
+.dialog-card input { font: 700 40px var(--type); width: 100%; padding: 10px 16px; margin: 10px 0 20px; text-transform: uppercase; border: 3px solid #8a6a3c; border-radius: 8px; background: #fffaf0; }
+.dialog-card .actions { display: flex; gap: 20px; justify-content: flex-end; }

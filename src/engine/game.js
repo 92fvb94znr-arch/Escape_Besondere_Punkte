@@ -77,16 +77,16 @@ export const game = {
         <p class="tiny">Ton empfohlen · Taschenrechner: ClassPad erlaubt</p>
       </div>`;
     el.hidden = false;
-    $('#btn-new').addEventListener('click', () => {
-      if (hasSave && !confirm(T.neustart_frage)) return;
-      this.begin(newState());
+    $('#btn-new').addEventListener('click', async () => {
+      if (hasSave && !(await this.ask(T.neustart_frage, 'Neu beginnen', 'Abbrechen'))) return;
+      SAVE.clear(); this.begin(newState());
     });
     if (hasSave) $('#btn-continue').addEventListener('click', () => this.begin(loaded.state));
-    $('#btn-code').addEventListener('click', () => {
-      const c = prompt('Spielstand-Code (z. B. SW-ABC):');
-      if (c == null) return;
+    $('#btn-code').addEventListener('click', async () => {
+      const c = await this.ask('Spielstand-Code eingeben (z. B. SW-ABC):', 'Laden', 'Abbrechen', true);
+      if (c == null || c === false) return;
       const st = SAVE.decode(c);
-      if (!st) { alert(T.code_ungueltig); return; }
+      if (!st) { await this.ask(T.code_ungueltig, 'OK'); return; }
       this.begin(st);
     });
   },
@@ -243,6 +243,21 @@ export const game = {
     }, 'info');
   },
 
+  /** Spielinterner Dialog. Mit withInput liefert er den eingegebenen Text, sonst true/false. */
+  ask(text, okLabel, cancelLabel, withInput = false) {
+    return new Promise(resolve => {
+      const d = $('#dialog');
+      d.innerHTML = `<div class="dialog-card paper"><p>${text}</p>${withInput ? '<input id="dlg-in" maxlength="12" autocomplete="off" autocapitalize="characters">' : ''}
+        <div class="actions">${cancelLabel ? `<button class="brass" id="dlg-no">${cancelLabel}</button>` : ''}<button class="brass" id="dlg-ok">${okLabel}</button></div></div>`;
+      d.hidden = false;
+      const done = v => { d.hidden = true; d.innerHTML = ''; resolve(v); };
+      $('#dlg-ok', d).addEventListener('click', () => done(withInput ? $('#dlg-in', d).value : true));
+      $('#dlg-no', d)?.addEventListener('click', () => done(withInput ? null : false));
+      (withInput ? $('#dlg-in', d) : $('#dlg-ok', d)).focus();
+      if (withInput) $('#dlg-in', d).addEventListener('keydown', e => { if (e.key === 'Enter') done($('#dlg-in', d).value); });
+    });
+  },
+
   toast(text, ms = 4200) {
     const t = $('#toast'); t.textContent = text; t.hidden = false;
     clearTimeout(this._toast); this._toast = setTimeout(() => { t.hidden = true; }, ms);
@@ -351,7 +366,10 @@ export const game = {
         <h3>Spielstand-Code</h3><p>Mit diesem Code kannst du auf einem anderen Gerät weiterspielen:</p><p class="code">${SAVE.encode(s)}</p>
         <button class="brass" id="restart">Neu beginnen</button>`;
       page.querySelectorAll('input[type=range]').forEach(r => r.addEventListener('input', () => { store.set(st => { st.settings[r.dataset.k] = +r.value; }); AUDIO.setVolumes(store.s.settings); }));
-      $('#restart', page).addEventListener('click', () => { if (confirm(T.neustart_frage)) { SAVE.clear(); location.reload(); } });
+      $('#restart', page).addEventListener('click', async () => {
+        if (!(await this.ask(T.neustart_frage, 'Neu beginnen', 'Abbrechen'))) return;
+        SAVE.clear(); this.running = false; this.closePanel(); $('#subtitle').hidden = true; this.startScreen();
+      });
     }
   },
 
