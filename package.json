@@ -1,0 +1,30 @@
+{
+  "name": "sturmwarnung",
+  "version": "1.0.0",
+  "description": "Mathe-Escape-Game GK 11: besondere Punkte",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "node tools/build.mjs",
+    "serve": "python3 -m http.server 8080"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/92fvb94znr-arch/escape_besondere_punkte.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/92fvb94znr-arch/escape_besondere_punkte/issues"
+  },
+  "homepage": "https://github.com/92fvb94znr-arch/escape_besondere_punkte#readme",
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  },
+  "type": "module"
+}

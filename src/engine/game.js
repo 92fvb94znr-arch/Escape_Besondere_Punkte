@@ -1,0 +1,401 @@
+// Spielmechanik: Szene, Hotspots, Inventar, Notizbuch, Hinweise, Untertitel, Fortschritt.
+import { store, newState } from './state.js';
+import * as SAVE from './save.js';
+import * as AUDIO from './audio.js';
+import { hintStatus, takeHint } from './hints.js';
+import { ROOMS } from '../data/rooms.js';
+import { T } from '../data/texts.js';
+import { CARDS } from '../data/cards.js';
+import { checkCard } from '../math/validate.js';
+import * as ART from '../ui/art.js';
+import { IMAGE_FILES } from '../data/assets.js';
+import { renderR2 } from '../puzzles/r2-zeitschloss.js';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const PUZZLES = { R2: { render: renderR2, title: () => T.R2.titel } };
+const ITEMS = {
+  W4: { name: 'Stationslogbuch', icon: 'logbook' },
+  W7: { name: 'Schlüssel „INSTR.“', icon: 'key' },
+};
+
+export const game = {
+  store,
+  sfx: AUDIO.sfx,
+  openPuzzle: null,
+
+  init() {
+    window.addEventListener('pointerdown', e => { window.__lastPointerType = e.pointerType; }, true);
+    this.stage = $('#stage');
+    this.fit(); window.addEventListener('resize', () => this.fit());
+    store.on(() => { this.renderHUD(); this.save(); });
+    // sichtbare Spielzeit zählen (für die Hinweisstufen)
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && this.running) {
+        store.s.playSeconds += 1;
+        if (store.s.playSeconds % 5 === 0) this.save();
+        this.refreshHintPanel?.();
+      }
+    }, 1000);
+    setInterval(() => { if (this.running && store.s.room === 'wachstube' && !this.openPuzzle) AUDIO.tick(); }, 1000);
+    document.getElementById('hud-notebook').addEventListener('click', () => this.openNotebook());
+    document.getElementById('hud-radio').addEventListener('click', () => this.openRadio());
+    document.getElementById('hud-lupe').addEventListener('click', () => {
+      document.body.classList.add('reveal'); setTimeout(() => document.body.classList.remove('reveal'), 2000);
+    });
+    this.startScreen();
+  },
+
+  fit() {
+    // Der mittlere 4:3-Bereich (1440 × 1080) muss immer ganz sichtbar sein; auf
+    // schmaleren Bildschirmen (iPad) werden nur die Dekorationsränder abgeschnitten.
+    const k = Math.min(window.innerWidth / 1440, window.innerHeight / 1080);
+    this.scale = k;
+    this.stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+    document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth && window.innerWidth < 1100);
+  },
+
+  save() { if (this.running) SAVE.save(store.s); },
+
+  // ---------------------------------------------------------------- Start
+  startScreen() {
+    const loaded = SAVE.load();
+    const el = $('#start');
+    const hasSave = loaded && loaded.state;
+    const info = hasSave ? `Gespeichert: ${ROOMS[loaded.state.room].title}, Stationsuhr ${loaded.state.clock}` : '';
+    el.innerHTML = `
+      <div class="title-card">
+        <p class="kicker typewriter">Wetterwarte Hoher Kamm · 1240 m</p>
+        <h1>${T.titel}</h1><p class="sub">${T.untertitel}</p>
+        <div class="start-buttons">
+          ${hasSave ? `<button class="brass big" id="btn-continue">Fortsetzen</button>` : ''}
+          <button class="brass big" id="btn-new">${hasSave ? 'Neues Spiel' : 'Dienst antreten'}</button>
+        </div>
+        ${hasSave ? `<p class="saveinfo">${info}</p>` : ''}
+        ${loaded && loaded.error ? `<p class="saveinfo warn">${T.spielstand_alt}</p>` : ''}
+        ${!SAVE.canSave() ? `<p class="saveinfo warn">Dieser Browser kann nicht speichern (z. B. privates Surfen). Notiere dir den Spielstand-Code im Notizbuch.</p>` : ''}
+        <button class="linklike" id="btn-code">Spielstand-Code eingeben</button>
+        <p class="tiny">Ton empfohlen · Taschenrechner: ClassPad erlaubt</p>
+      </div>`;
+    el.hidden = false;
+    $('#btn-new').addEventListener('click', () => {
+      if (hasSave && !confirm(T.neustart_frage)) return;
+      this.begin(newState());
+    });
+    if (hasSave) $('#btn-continue').addEventListener('click', () => this.begin(loaded.state));
+    $('#btn-code').addEventListener('click', () => {
+      const c = prompt('Spielstand-Code (z. B. SW-ABC):');
+      if (c == null) return;
+      const st = SAVE.decode(c);
+      if (!st) { alert(T.code_ungueltig); return; }
+      this.begin(st);
+    });
+  },
+
+  begin(state) {
+    AUDIO.unlock();
+    store.replace(state);
+    AUDIO.setVolumes(state.settings);
+    $('#start').hidden = true;
+    this.running = true;
+    this.renderRoom();
+    AUDIO.startWind(0.3);
+    if (!state.prologSeen) {
+      this.subtitles(T.V1, 'Dr. Brandt (Funk)', 'V1', () => store.set(s => { s.prologSeen = true; }));
+    }
+  },
+
+  // ---------------------------------------------------------------- Raum
+  renderRoom() {
+    const s = store.s, room = ROOMS[s.room];
+    const bg = $('#bg');
+    // Echtes Bild aus Phase 2, sobald eingetragen; sonst gezeichneter Platzhalter
+    bg.innerHTML = IMAGE_FILES.includes(room.image) ? `<img src="assets/img/${room.image}.webp" alt="" width="1920" height="1080">` : ART[room.art]();
+    const ov = $('#overlays'); ov.innerHTML = '';
+    for (const o of room.overlays) if (o.when(s)) {
+      const [fn, ...args] = o.art(s);
+      if (IMAGE_FILES.includes(o.id)) {
+        ov.insertAdjacentHTML('beforeend', `<img src="assets/img/${o.id}.webp" alt="" width="1920" height="1080">`);
+        if (o.id === 'O1' && args[0]) ov.insertAdjacentHTML('beforeend', ART.keyOnHook()); // Schlüssel separat, damit er verschwinden kann
+      } else ov.insertAdjacentHTML('beforeend', ART[fn](...args));
+    }
+    $('#snow').hidden = s.room !== 'wachstube';
+    this.renderHotspots();
+    this.renderHUD();
+  },
+
+  renderHotspots() {
+    const s = store.s, room = ROOMS[s.room];
+    const svg = $('#hotspots');
+    svg.innerHTML = '';
+    for (const o of room.objects) {
+      if (o.when && !o.when(s)) continue;
+      const name = T.objekte[o.label || o.id];
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      p.setAttribute('points', o.points.map(q => q.join(',')).join(' '));
+      p.setAttribute('class', 'hotspot'); p.setAttribute('tabindex', '0');
+      p.setAttribute('role', 'button'); p.setAttribute('aria-label', name);
+      p.dataset.id = o.id;
+      const [cx, cy] = o.points.reduce((a, q) => [a[0] + q[0] / o.points.length, a[1] + q[1] / o.points.length], [0, 0]);
+      const top = Math.min(...o.points.map(q => q[1]));
+      p.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') this.label(name, cx, top); });
+      p.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') this.label(null); });
+      p.addEventListener('click', ev => this.tapObject(o.id, name, cx, top, ev));
+      p.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.useObject(o.id); } });
+      svg.appendChild(p);
+    }
+  },
+
+  // iPad: erstes Antippen zeigt Namen und Lichtsaum, zweites löst aus
+  lastTap: null,
+  tapObject(id, name, cx, top, ev) {
+    const touch = window.__lastPointerType === 'touch' || window.__lastPointerType === 'pen';
+    if (touch && this.lastTap !== id && !store.s.selected) {
+      this.lastTap = id; this.label(name, cx, top);
+      document.querySelectorAll('.hotspot.armed').forEach(h => h.classList.remove('armed'));
+      ev.target.classList.add('armed');
+      return;
+    }
+    this.lastTap = null; this.label(null);
+    this.useObject(id);
+  },
+
+  label(text, x, y) {
+    const l = $('#label');
+    if (!text) { l.hidden = true; return; }
+    l.textContent = text; l.style.left = x + 'px'; l.style.top = Math.max(20, y - 60) + 'px'; l.hidden = false;
+  },
+
+  useObject(id) {
+    const s = store.s;
+    const sel = s.selected;
+    if (sel) { // Gegenstand benutzen
+      store.set(st => { st.selected = null; });
+      if (id === 'W8' && sel === 'W7') return this.openDoor();
+      this.toast(T.W8_falscherGegenstand); this.sfx('wrong'); return;
+    }
+    switch (id) {
+      case 'W5': return s.solved.R2 ? this.toast(T.W5_offen_leer) : this.showPuzzle('R2');
+      case 'W6': return this.showInfo(T.objekte.W6, T.W6_info);
+      case 'W7':
+        store.set(st => { st.inventory.push('W7'); st.flags.keyTaken = true; });
+        this.sfx('pickup'); this.toast(T.W7_genommen); this.renderRoom(); return;
+      case 'W8':
+        if (s.flags.doorW8) return this.goRoom('instrumentenkammer');
+        this.sfx('select'); return this.toast(s.inventory.includes('W7') ? `${T.W8_zu} Wähle den Schlüssel im Tablett und tippe dann auf die Tür.` : T.W8_zu);
+    }
+  },
+
+  openDoor() {
+    store.set(st => { st.flags.doorW8 = true; st.inventory = st.inventory.filter(i => i !== 'W7'); });
+    this.sfx('door'); this.toast(T.W8_auf); this.renderRoom();
+  },
+
+  goRoom(id) {
+    const f = $('#fade'); f.classList.add('on');
+    setTimeout(() => {
+      store.set(st => { st.room = id; if (id === 'instrumentenkammer') st.flags.kammer = true; });
+      this.renderRoom(); f.classList.remove('on');
+      if (id === 'instrumentenkammer') setTimeout(() => this.showInfo(T.ende_prototyp_titel, T.ende_prototyp, [{ label: 'Zurück in die Wachstube', fn: () => this.goRoom('wachstube') }]), 900);
+    }, 900);
+  },
+
+  // ---------------------------------------------------------------- Rätsel
+  showPuzzle(id) {
+    const P = PUZZLES[id];
+    this.openPuzzle = id;
+    this.panel(P.title(), el => P.render(el, this), 'puzzle');
+  },
+
+  solve(id) {
+    if (store.s.solved[id]) return;
+    if (id === 'R2') {
+      store.set(st => { st.solved.R2 = true; st.clock = '23:40'; });
+      this.sfx('chime4');
+      setTimeout(() => {
+        this.closePanel();
+        this.renderRoom();
+        this.sfx('door');
+        // Ereignis: Fensterladen schlägt, Licht flackert (Phase 2)
+        setTimeout(() => { AUDIO.sfx('shutter'); AUDIO.gust(); document.body.classList.add('flicker'); setTimeout(() => document.body.classList.remove('flicker'), 900); }, 1400);
+        setTimeout(() => {
+          this.subtitles(T.V2, 'Dr. Brandt (Funk)', 'V2', () => this.toast(T.karte_neu, 6000));
+          this.renderHUD(); $('#hud-notebook').classList.add('pulse');
+        }, 2600);
+      }, 3200);
+    }
+  },
+
+  // ---------------------------------------------------------------- Panels
+  panel(title, fill, kind = '') {
+    const p = $('#panel');
+    p.className = 'panel ' + kind; p.hidden = false;
+    p.innerHTML = `<button class="close brass" aria-label="Zurück">◀</button><h2>${title}</h2><div class="panel-body"></div>`;
+    $('.close', p).addEventListener('click', () => this.closePanel());
+    fill($('.panel-body', p));
+    $('.close', p).focus();
+  },
+  closePanel() { $('#panel').hidden = true; $('#panel').innerHTML = ''; this.openPuzzle = null; this.refreshHintPanel = null; this.renderHUD(); },
+
+  showInfo(title, text, actions = []) {
+    this.panel(title, el => {
+      el.innerHTML = `<div class="info paper">${text.split('\n').map(t => `<p>${t}</p>`).join('')}<div class="actions"></div></div>`;
+      for (const a of actions) { const b = document.createElement('button'); b.className = 'brass'; b.textContent = a.label; b.onclick = () => { this.closePanel(); a.fn(); }; $('.actions', el).appendChild(b); }
+    }, 'info');
+  },
+
+  toast(text, ms = 4200) {
+    const t = $('#toast'); t.textContent = text; t.hidden = false;
+    clearTimeout(this._toast); this._toast = setTimeout(() => { t.hidden = true; }, ms);
+  },
+
+  subtitles(lines, speaker, voiceId, done) {
+    const box = $('#subtitle'); let i = 0;
+    AUDIO.voice(voiceId);
+    const show = () => {
+      if (i >= lines.length) { box.hidden = true; box.onclick = null; done?.(); return; }
+      box.hidden = false;
+      box.innerHTML = `<span class="speaker">${speaker}</span><span class="line">${lines[i]}</span><span class="more">▸ tippen</span>`;
+      AUDIO.sfx('radio');
+      const ms = Math.max(3500, lines[i].length * 60);
+      clearTimeout(this._sub); this._sub = setTimeout(() => { i++; show(); }, ms);
+    };
+    box.onclick = () => { clearTimeout(this._sub); i++; show(); };
+    show();
+  },
+
+  // ---------------------------------------------------------------- HUD
+  renderHUD() {
+    const s = store.s;
+    if (!this.running) return;
+    // Stationsuhr + drei Warnfelder
+    const [h, m] = s.clock.split(':').map(Number);
+    $('#hud-clock').innerHTML = `
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#efe6d2" stroke="#B08D57" stroke-width="8"/>
+      <line x1="60" y1="60" x2="${60 + 28 * Math.sin((h % 12 + m / 60) * Math.PI / 6)}" y2="${60 - 28 * Math.cos((h % 12 + m / 60) * Math.PI / 6)}" stroke="#1d130b" stroke-width="7" stroke-linecap="round"/>
+      <line x1="60" y1="60" x2="${60 + 42 * Math.sin(m * Math.PI / 30)}" y2="${60 - 42 * Math.cos(m * Math.PI / 30)}" stroke="#1d130b" stroke-width="4" stroke-linecap="round"/></svg>
+      <div><span class="time">${s.clock}</span><span class="lamps">${['druckabfall', 'sturmspitze', 'richtung'].map(k => `<i class="lamp ${s.answers[k] ? 'on' : ''}" title="${k}"></i>`).join('')}</span></div>`;
+    $('#hud-clock').setAttribute('aria-label', `Stationsuhr ${s.clock}, Sturmwarnung ${Object.keys(s.answers).length} von 3 Angaben`);
+    // Inventar-Tablett
+    const tray = $('#hud-tray');
+    tray.innerHTML = s.inventory.map(id => `<button class="item ${s.selected === id ? 'sel' : ''}" data-id="${id}" aria-pressed="${s.selected === id}" aria-label="${ITEMS[id].name}">${icon(ITEMS[id].icon)}<span>${ITEMS[id].name}</span></button>`).join('') || '<span class="empty">leer</span>';
+    tray.querySelectorAll('.item').forEach(b => b.addEventListener('click', () => this.tapItem(b.dataset.id)));
+    // Funk-Handapparat leuchtet, wenn ein Hinweis bereitsteht
+    const pid = this.hintTarget();
+    const st = pid ? hintStatus(s, pid) : null;
+    $('#hud-radio').classList.toggle('ready', !!(st && st.next && st.ready));
+    $('#hud-notebook').classList.toggle('pulse', !!s.solved.R2 && !s.cards.K1);
+  },
+
+  tapItem(id) {
+    if (id === 'W4') { // Logbuch lesen = Zeitschloss-Ansicht mit Logbuch
+      if (store.s.solved.R2) return this.showInfo('Stationslogbuch', `${T.R2.logbuch_notiz}\n\nDie Generalprobe ist ausgewertet: Tiefster Druck um 04:00 Uhr.`);
+      return this.showPuzzle('R2');
+    }
+    store.set(s => { s.selected = s.selected === id ? null : id; });
+    this.sfx('select');
+    if (store.s.selected) this.toast(`${ITEMS[id].name} ausgewählt – tippe auf das Ziel.`);
+  },
+
+  hintTarget() {
+    if (this.openPuzzle) return this.openPuzzle;
+    if (store.s.room === 'wachstube' && !store.s.solved.R2) return 'R2';
+    return null;
+  },
+
+  openRadio() {
+    const pid = this.hintTarget();
+    if (!pid) return this.toast(T.hinweis_keiner);
+    const box = $('#radio');
+    const render = () => {
+      const s = store.s, st = hintStatus(s, pid), H = T[pid].hints;
+      const taken = H.slice(0, st.level).map((h, i) => `<li><b>Stufe ${i + 1} · ${h.quelle}:</b> ${h.text}</li>`).join('');
+      let action = '';
+      if (st.next) action = st.ready
+        ? `<button class="brass" id="take-hint">Hinweis ${st.next} anfordern</button>`
+        : `<p class="wait">${T.hinweis_warten(fmt(st.wait))}</p>`;
+      box.innerHTML = `<div class="radio-card paper"><h3>Funkgerät · ${T[pid].titel}</h3><ol>${taken || '<li class="none">Noch kein Hinweis angefordert.</li>'}</ol>${action}<button class="linklike" id="radio-close">Schließen</button></div>`;
+      $('#take-hint', box)?.addEventListener('click', () => {
+        store.set(s => takeHint(s, pid)); AUDIO.sfx('radio');
+        if (store.s.hints[pid].level === 1) AUDIO.voice(`V9`);
+        render();
+      });
+      $('#radio-close', box).addEventListener('click', () => { box.hidden = true; this.refreshHintPanel = null; });
+    };
+    box.hidden = false; render();
+    this.refreshHintPanel = () => { if (!box.hidden) { const w = $('.wait', box); if (w) render(); } };
+  },
+
+  // ---------------------------------------------------------------- Notizbuch
+  openNotebook(tab = 'karten') {
+    $('#hud-notebook').classList.remove('pulse');
+    this.panel('Notizbuch', el => this.renderNotebook(el, tab), 'notebook');
+  },
+
+  renderNotebook(el, tab) {
+    const s = store.s;
+    el.innerHTML = `<div class="nb"><nav class="nb-tabs">${[['karten', 'Merkkarten'], ['warnung', 'Sturmwarnung'], ['plan', 'Grundriss'], ['einst', 'Einstellungen']]
+      .map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</nav><div class="nb-page paper"></div></div>`;
+    el.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => this.renderNotebook(el, b.dataset.t)));
+    const page = $('.nb-page', el);
+    if (tab === 'karten') this.renderCards(page);
+    if (tab === 'warnung') page.innerHTML = `<h3>Sturmwarnung</h3><p class="typewriter">Wird im Sturmlicht-Turm ausgefüllt.</p>
+      <table class="warnform"><tr><th>STÄRKSTER DRUCKABFALL</th><td>${s.answers.druckabfall || '–'}</td></tr><tr><th>STURMSPITZE</th><td>${s.answers.sturmspitze || '–'}</td></tr><tr><th>RICHTUNG</th><td>${s.answers.richtung || '–'}</td></tr></table>`;
+    if (tab === 'plan') {
+      const rooms = [['wachstube', 'Wachstube', true], ['instrumentenkammer', 'Instrumentenkammer', !!s.flags.kammer], ['f', 'Funkraum', false], ['m', 'Messplattform', false], ['t', 'Sturmlicht-Turm', false]];
+      page.innerHTML = `<h3>Grundriss der Station</h3><div class="plan">${rooms.map(([id, n, ok]) => `<button class="room ${ok ? 'lit' : ''} ${s.room === id ? 'here' : ''}" ${ok ? '' : 'disabled'} data-r="${id}">${n}</button>`).join('<span class="conn"></span>')}</div><p class="tiny">Erreichte Räume sind beleuchtet. Antippen führt hin.</p>`;
+      page.querySelectorAll('.room.lit').forEach(b => b.addEventListener('click', () => { this.closePanel(); if (b.dataset.r !== s.room) this.goRoom(b.dataset.r); }));
+    }
+    if (tab === 'einst') {
+      page.innerHTML = `<h3>Einstellungen</h3>
+        ${['music', 'sfx', 'voice'].map(k => `<label class="vol">${{ music: 'Musik und Sturm', sfx: 'Geräusche', voice: 'Funk und Sprache' }[k]} <input type="range" min="0" max="1" step="0.1" value="${s.settings[k]}" data-k="${k}"></label>`).join('')}
+        <h3>Spielstand-Code</h3><p>Mit diesem Code kannst du auf einem anderen Gerät weiterspielen:</p><p class="code">${SAVE.encode(s)}</p>
+        <button class="brass" id="restart">Neu beginnen</button>`;
+      page.querySelectorAll('input[type=range]').forEach(r => r.addEventListener('input', () => { store.set(st => { st.settings[r.dataset.k] = +r.value; }); AUDIO.setVolumes(store.s.settings); }));
+      $('#restart', page).addEventListener('click', () => { if (confirm(T.neustart_frage)) { SAVE.clear(); location.reload(); } });
+    }
+  },
+
+  renderCards(page) {
+    const s = store.s;
+    const available = s.solved.R2 ? ['K1'] : [];
+    if (!available.length) { page.innerHTML = '<h3>Merkkarten</h3><p class="hand">Noch keine Erkenntnisse notiert.</p>'; return; }
+    const id = 'K1', card = CARDS[id];
+    if (s.cards[id]) {
+      page.innerHTML = `<h3>Merkkarte 1 · ${card.title}</h3><p class="cardtext done">${card.parts.map(p => typeof p === 'number' ? `<b class="filled">${card.gaps[p]}</b>` : p).join('')}</p><p class="tiny">✓ eingeheftet</p>`;
+      return;
+    }
+    const draft = s.cardDraft[id] || Array(card.gaps.length).fill(null);
+    let picked = null;
+    const draw = () => {
+      const used = draft.filter(Boolean);
+      const pool = card.words.filter(w => { const n = used.filter(u => u === w).length; const total = card.words.filter(x => x === w).length; return n < total; });
+      page.innerHTML = `<h3>Merkkarte 1 · ${card.title}</h3>
+        <p class="cardtext">${card.parts.map(p => typeof p === 'number' ? `<button class="gap ${draft[p] ? 'filled' : ''}" data-g="${p}" aria-label="Lücke ${p + 1}">${draft[p] || '……'}</button>` : p).join('')}</p>
+        <div class="pool">${pool.map(w => `<button class="word ${picked === w ? 'sel' : ''}" data-w="${w}">${w}</button>`).join('')}</div>
+        <p class="tiny">Wort antippen, dann die Lücke antippen. Ein belegtes Feld antippen leert es.</p>
+        <button class="brass" id="card-check" ${draft.every(Boolean) ? '' : 'disabled'}>Einheften</button><p class="feedback" role="status"></p>`;
+      page.querySelectorAll('.word').forEach(b => b.addEventListener('click', () => { picked = picked === b.dataset.w ? null : b.dataset.w; draw(); }));
+      page.querySelectorAll('.gap').forEach(b => b.addEventListener('click', () => {
+        const g = +b.dataset.g;
+        if (draft[g]) draft[g] = null; else if (picked) { draft[g] = picked; picked = null; }
+        store.set(st => { st.cardDraft[id] = [...draft]; }); draw();
+      }));
+      $('#card-check', page).addEventListener('click', () => {
+        const wrong = checkCard(card, draft);
+        if (!wrong.length) { store.set(st => { st.cards[id] = true; delete st.cardDraft[id]; }); this.sfx('card'); this.toast(T.karte_richtig); this.renderCards(page); return; }
+        wrong.forEach(i => { draft[i] = null; });
+        store.set(st => { st.cardDraft[id] = [...draft]; st.attempts[id] = (st.attempts[id] || 0) + 1; });
+        this.sfx('wrong'); draw(); $('.feedback', page).textContent = T.karte_falsch(wrong.length);
+      });
+    };
+    draw();
+  },
+};
+
+function fmt(sec) { const m = Math.floor(sec / 60), s = Math.round(sec % 60); return m ? `${m} min ${String(s).padStart(2, '0')} s` : `${s} s`; }
+
+function icon(kind) {
+  if (kind === 'logbook') return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="8" width="40" height="50" rx="3" fill="#2f5a3a" stroke="#173322" stroke-width="3"/><rect x="18" y="14" width="28" height="10" fill="#efe6d2"/><path d="M12 14h-4M12 26h-4M12 38h-4M12 50h-4" stroke="#B08D57" stroke-width="3"/></svg>`;
+  if (kind === 'key') return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="20" cy="22" r="11" fill="none" stroke="#B08D57" stroke-width="6"/><path d="M28 30 L50 52 M42 44 l6 -6 M48 50 l5 -5" stroke="#B08D57" stroke-width="6" stroke-linecap="round"/></svg>`;
+  return '';
+}

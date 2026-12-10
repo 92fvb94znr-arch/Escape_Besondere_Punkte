@@ -1,0 +1,108 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parse, evaluate, readNumber } from '../src/math/parser.js';
+import { checkTerm, checkZeitschloss, readTime, checkCard, checkNumber } from '../src/math/validate.js';
+import { generalprobe, heute } from '../src/math/functions.js';
+import { CARDS } from '../src/data/cards.js';
+
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
+
+test('Parser: Zahlen mit Komma, Punkt, π', () => {
+  near(readNumber('1,05'), 1.05);
+  near(readNumber('1.05'), 1.05);
+  near(readNumber('pi/3'), Math.PI / 3);
+  near(readNumber('π/3'), Math.PI / 3);
+  near(readNumber('1/3pi'), Math.PI / 3);
+  near(readNumber('1/3 π'), Math.PI / 3);
+  near(readNumber('5pi/3'), 5 * Math.PI / 3);
+  near(readNumber('−2,5'), -2.5);
+});
+
+test('Parser: Terme, implizite Multiplikation, Hochzahlen', () => {
+  const f = s => x => evaluate(parse(s, ['t']), { t: x });
+  near(f('3 − t')(2), 1);
+  near(f('-1t+3')(2), 1);
+  near(f('−1*t + 3')(2), 1);
+  near(f('2t^2')(3), 18);
+  near(f('2t²')(3), 18);
+  near(f('60t^2*e^(-0,5t)')(4), 960 * Math.exp(-2));
+  near(f('60t²·exp(-0.5t)')(4), 960 * Math.exp(-2));
+  near(f('2sin(t)+sin(2t)+3')(Math.PI / 3), 3 + 3 * Math.sqrt(3) / 2);
+});
+
+test('Parser: ungültige Eingaben werden nie als Zahl gelesen', () => {
+  for (const s of ['', '   ', 'abc', '1,2,3', '(1+2', 'alert(1)', 'x'.repeat(61), '2**', 'y+1']) {
+    assert.equal(readNumber(s), null, s);
+  }
+  assert.throws(() => parse('t+y', ['t']));
+});
+
+test('Termvergleich R3: p\'\'(t) = −t + 3', () => {
+  for (const s of ['-t+3', '3-t', '−1t + 3', '-1*t+3', '3 − 1·t']) assert.equal(checkTerm(s, heute.ddp).ok, true, s);
+  for (const s of ['t-3', '-t', '-0,5t^2+3t-4', '3']) assert.equal(checkTerm(s, heute.ddp).ok, false, s);
+  assert.equal(checkTerm('blub', heute.ddp).code, 'unlesbar');
+});
+
+test('R2: Generalprobe – Funktionen stimmen mit dem Rätselhandbuch', () => {
+  near(generalprobe.p(0), 1012);
+  near(generalprobe.p(6), 1004.8);
+  near(generalprobe.dp(2), 0); near(generalprobe.dp(6), 0);
+  near(generalprobe.ddp(2), 0); near(generalprobe.ddp(6), 3.2);
+  near(generalprobe.dddp(2), -1.6);
+  // Ableitung numerisch gegenprüfen
+  const h = 1e-5;
+  for (const t of [-1, 0.5, 2, 3.3, 6, 7.5]) {
+    near((generalprobe.p(t + h) - generalprobe.p(t - h)) / (2 * h), generalprobe.dp(t), 1e-6);
+  }
+  // t = 2: kein Vorzeichenwechsel, t = 6: Minimum
+  assert.ok(generalprobe.dp(1.9) < 0 && generalprobe.dp(2.1) < 0);
+  assert.ok(generalprobe.dp(5.9) < 0 && generalprobe.dp(6.1) > 0);
+});
+
+test('R2: Zeitschloss', () => {
+  assert.deepEqual(checkZeitschloss(240), { ok: true });          // 04:00
+  assert.deepEqual(checkZeitschloss(240 + 720), { ok: true });    // 16:00 auf dem Zifferblatt identisch
+  assert.equal(checkZeitschloss(0).code, 'sattel');                // 00:00 / 12:00
+  assert.equal(checkZeitschloss(360).code, 'bezug');               // 06:00
+  for (const m of [15, 225, 255, 300, 120, 600]) assert.equal(checkZeitschloss(m).ok, false, m);
+});
+
+test('Uhrzeiten', () => {
+  assert.equal(readTime('04:54'), 294);
+  assert.equal(readTime('4:54'), 294);
+  assert.equal(readTime('4:54 Uhr'), 294);
+  for (const s of ['4.54', '4,54', '4:5', '25:00', '04:61', '']) assert.equal(readTime(s), null, s);
+});
+
+test('Zahl mit Toleranz', () => {
+  assert.equal(checkNumber('1,05', Math.PI / 3, 0.01).ok, true);
+  assert.equal(checkNumber('60', Math.PI / 3, 0.01).ok, false);
+  assert.equal(checkNumber('quatsch', 1, 0.1).code, 'unlesbar');
+});
+
+test('Merkkarte 1: nur die richtige Belegung', () => {
+  const k1 = CARDS.K1;
+  assert.deepEqual(checkCard(k1, k1.gaps), []);
+  const swapped = [...k1.gaps]; swapped[4] = 'positiv';
+  assert.deepEqual(checkCard(k1, swapped), [4]);
+  // jedes Lückenwort kommt in der Auswahl vor
+  for (const g of k1.gaps) assert.ok(k1.words.includes(g), g);
+});
+
+test('Spielstand-Code: hin und zurück, falsche Codes abgelehnt', async () => {
+  const { encode, decode } = await import('../src/engine/save.js');
+  const { newState } = await import('../src/engine/state.js');
+  const s = newState(); s.prologSeen = true; s.solved.R2 = true; s.cards.K1 = true; s.flags.keyTaken = true; s.inventory.push('W7');
+  const code = encode(s);
+  assert.match(code, /^SW-[A-Z2-9]{3}$/);
+  const back = decode(code);
+  assert.equal(back.solved.R2, true); assert.equal(back.cards.K1, true); assert.ok(back.inventory.includes('W7'));
+  assert.equal(back.clock, '23:40');
+  assert.equal(encode(back), code);
+  assert.equal(decode(code.toLowerCase()).solved.R2, true);
+  const bad = code.slice(0, -1) + (code.at(-1) === 'A' ? 'B' : 'A');
+  assert.equal(decode(bad), null);
+  for (const c of ['', 'SW-', 'XYZ', 'SW-0O1', 'SW-ABCD']) assert.equal(decode(c), null, c);
+  const fresh = decode(encode(newState()));
+  assert.equal(fresh.solved.R2, undefined);
+});

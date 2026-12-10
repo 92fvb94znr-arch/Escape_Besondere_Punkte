@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0806">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2228%22 fill=%22%23C8382E%22/%3E%3C/svg%3E">
+  <title>Sturmwarnung – Die letzte Messung</title>
+  <link rel="stylesheet" href="src/ui/styles.css">
+</head>
+<body>
+  <div id="stage" aria-live="off">
+    <div id="bg" class="layer"></div>
+    <canvas id="snow" class="layer" width="500" height="390" aria-hidden="true"></canvas>
+    <div id="overlays" class="layer"></div>
+    <svg id="hotspots" class="layer" viewBox="0 0 1920 1080" aria-label="Raum"></svg>
+    <div id="label" hidden></div>
+
+    <div id="hud" aria-label="Ausrüstung">
+      <button id="hud-notebook" class="hud-btn" aria-label="Notizbuch öffnen">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="22" y="12" width="78" height="96" rx="8" fill="#5a2f1c" stroke="#2a1309" stroke-width="5"/><rect x="30" y="12" width="6" height="96" fill="#2a1309"/><rect x="46" y="34" width="42" height="22" rx="3" fill="#efe6d2" opacity="0.9"/><path d="M96 70 h10 v20 h-10" fill="#B08D57"/></svg>
+        <span>Notizbuch</span>
+      </button>
+      <button id="hud-lupe" class="hud-btn" aria-label="Alle interaktiven Stellen kurz zeigen">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="26" cy="26" r="16" fill="rgba(200,220,240,.25)" stroke="#B08D57" stroke-width="6"/><path d="M38 38 L56 56" stroke="#B08D57" stroke-width="8" stroke-linecap="round"/></svg>
+        <span>Lupe</span>
+      </button>
+      <div id="hud-tray" aria-label="Inventar"></div>
+      <button id="hud-radio" class="hud-btn" aria-label="Funkgerät: Hinweis anfordern">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M30 30 q-14 30 4 62 l14 -8 q-10 -22 -2 -44z" fill="#1b1b1d" stroke="#444" stroke-width="3"/><path d="M34 32 q30 -26 60 4 M88 34 l10 -10" fill="none" stroke="#1b1b1d" stroke-width="12" stroke-linecap="round"/><path d="M78 88 q14 -30 -4 -62 l-14 8 q10 22 2 44z" fill="#1b1b1d" stroke="#444" stroke-width="3"/><circle class="radio-lamp" cx="96" cy="96" r="10"/></svg>
+        <span>Funk</span>
+      </button>
+      <div id="hud-clock" role="img"></div>
+    </div>
+
+    <div id="subtitle" hidden role="status" aria-live="polite"></div>
+    <div id="toast" hidden role="status" aria-live="polite"></div>
+    <section id="panel" class="panel" hidden role="dialog" aria-modal="true"></section>
+    <div id="radio" hidden role="dialog" aria-label="Funkgerät"></div>
+    <div id="start" class="layer" hidden></div>
+    <div id="fade" class="layer" aria-hidden="true"></div>
+  </div>
+  <div id="rotate" aria-live="polite">Bitte das Gerät ins Querformat drehen.</div>
+  <noscript>Dieses Spiel braucht JavaScript.</noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

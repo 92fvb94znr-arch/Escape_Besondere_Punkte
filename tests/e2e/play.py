@@ -1,0 +1,168 @@
+"""Durchspieltest des Prototyps (Wachstube, R2) mit Playwright/Chromium.
+Desktop 1920×1080 (Maus) und iPad-Größe 1180×820 (Touch-Emulation).
+Aufruf: python3 tests/e2e/play.py   (startet selbst einen lokalen Server)
+"""
+import subprocess, sys, time, pathlib, json
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+OUT = ROOT / 'tests' / 'e2e' / 'shots'; OUT.mkdir(parents=True, exist_ok=True)
+PORT = 8765
+results = []
+
+def check(name, cond):
+    results.append((name, bool(cond)))
+    print(('PASS ' if cond else 'FAIL ') + name)
+
+def stage_click(page, x, y, touch):
+    """Klick in Bühnenkoordinaten (1920×1080) – rechnet auf den Bildschirm um."""
+    box = page.locator('#stage').bounding_box()
+    k = box['width'] / 1920
+    px, py = box['x'] + x * k, box['y'] + y * k
+    if touch: page.touchscreen.tap(px, py)
+    else: page.mouse.click(px, py)
+
+def run(p, label, viewport, touch, url):
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport=viewport, has_touch=touch, is_mobile=False, device_scale_factor=1)
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.goto(url)
+    page.wait_for_selector('#btn-new')
+    page.screenshot(path=str(OUT / f'{label}-01-start.png'))
+    tap = (lambda sel: page.tap(sel)) if touch else (lambda sel: page.click(sel))
+    tap('#btn-new')
+    # Prolog: Untertitel antippen bis zum Ende
+    page.wait_for_selector('#subtitle:not([hidden])')
+    page.screenshot(path=str(OUT / f'{label}-02-prolog.png'))
+    for _ in range(6):
+        if page.locator('#subtitle').is_hidden(): break
+        tap('#subtitle'); page.wait_for_timeout(150)
+    check(f'{label}: Prolog lässt sich durchtippen', page.locator('#subtitle').is_hidden())
+    page.screenshot(path=str(OUT / f'{label}-03-wachstube.png'))
+
+    # Barograph
+    if touch:
+        stage_click(page, 1020, 560, True); page.wait_for_timeout(100)
+        check(f'{label}: erstes Antippen zeigt nur den Namen', page.locator('#label').is_visible() and page.locator('section#panel').is_hidden())
+    stage_click(page, 1020, 560, touch)
+    check(f'{label}: Barograph öffnet Info', page.locator('section#panel .info').is_visible())
+    tap('section#panel .close')
+
+    # Zeitschloss
+    if touch: stage_click(page, 1315, 470, True)
+    stage_click(page, 1315, 470, touch)
+    page.wait_for_selector('.r2')
+    page.screenshot(path=str(OUT / f'{label}-04-r2.png'))
+    check(f'{label}: Uhr startet auf 10:00', page.locator('.digital').inner_text() == '10:00')
+
+    def set_time(target_h, target_m):
+        # über die Knöpfe stellen (zuverlässig, auch für Tastatur-/Touchnutzer)
+        cur = page.locator('.digital').inner_text()
+        h, m = map(int, cur.split(':')); h %= 12
+        diff = ((target_h % 12) * 60 + target_m) - (h * 60 + m)
+        diff %= 720
+        while diff >= 60: tap('.clockbuttons [data-d="60"]'); diff -= 60
+        while diff > 0: tap('.clockbuttons [data-d="15"]'); diff -= 15
+
+    set_time(0, 0); tap('.check')
+    fb = page.locator('.feedback').inner_text()
+    check(f'{label}: 00:00 liefert Sattel-Rückmeldung', 'Mitternacht' in fb)
+    page.screenshot(path=str(OUT / f'{label}-05-r2-sattel.png'))
+    page.wait_for_timeout(900)
+    check(f'{label}: Zeiger springt nach Sattel zurück', page.locator('.digital').inner_text() == '10:00')
+
+    # Hinweis Stufe 1, dann Stufe 2 nach weiterem Fehlversuch
+    tap('#hud-radio'); tap('#take-hint')
+    check(f'{label}: Hinweis 1 erscheint', 'Tendenz still' in page.locator('#radio').inner_text())
+    check(f'{label}: Hinweis 2 noch gesperrt', page.locator('#take-hint').count() == 0)
+    tap('#radio-close')
+    set_time(6, 0); tap('.check')
+    check(f'{label}: 06:00 liefert Bezugs-Rückmeldung', '22 Uhr' in page.locator('.feedback').inner_text())
+    page.wait_for_timeout(800)
+    tap('#hud-radio')
+    check(f'{label}: Hinweis 2 nach Fehlversuch frei', page.locator('#take-hint').count() == 1)
+    tap('#take-hint')
+    check(f'{label}: Hinweis 2 erscheint', 'Stationshandbuch' in page.locator('#radio').inner_text())
+    page.screenshot(path=str(OUT / f'{label}-06-funk.png'))
+    tap('#radio-close')
+    set_time(2, 15); tap('.check')
+    check(f'{label}: 02:15 wird abgelehnt', 'rastet nicht ein' in page.locator('.feedback').inner_text())
+    set_time(4, 0); tap('.check')
+    check(f'{label}: 04:00 ist richtig', 'viermal' in page.locator('.feedback').inner_text())
+    page.wait_for_timeout(3600)
+    check(f'{label}: Panel schließt nach Lösung', page.locator('section#panel').is_hidden())
+    check(f'{label}: Stationsuhr auf 23:40', '23:40' in page.locator('#hud-clock').inner_text())
+    page.wait_for_timeout(3000)
+    page.screenshot(path=str(OUT / f'{label}-07-schrank-offen.png'))
+    # Funkspruch V2 wegtippen
+    for _ in range(5):
+        if page.locator('#subtitle').is_hidden(): break
+        tap('#subtitle'); page.wait_for_timeout(150)
+
+    # Schlüssel nehmen, Tür öffnen
+    if touch: stage_click(page, 1315, 560, True)
+    stage_click(page, 1315, 560, touch)
+    check(f'{label}: Schlüssel im Inventar', page.locator('#hud-tray [data-id="W7"]').count() == 1)
+    if touch: stage_click(page, 1560, 600, True)
+    stage_click(page, 1560, 600, touch)
+    check(f'{label}: Tür ohne Auswahl bleibt zu', 'Abgeschlossen' in page.locator('#toast').inner_text())
+    tap('#hud-tray [data-id="W7"]')
+    stage_click(page, 1560, 600, touch)
+    check(f'{label}: Tür öffnet mit Schlüssel', 'springt auf' in page.locator('#toast').inner_text())
+    page.screenshot(path=str(OUT / f'{label}-08-tuer-offen.png'))
+
+    # Merkkarte: erst falsch, dann richtig
+    tap('#hud-notebook')
+    page.wait_for_selector('.cardtext')
+    page.screenshot(path=str(OUT / f'{label}-09-merkkarte.png'))
+    wrong = ['Anstieg', '0', 'f′(x) = 0', 'Anwärter', 'positiv', 'notwendiges']
+    right = ['Anstieg', '0', 'f′(x) = 0', 'Anwärter', 'negativ', 'notwendiges']
+    for i, w in enumerate(wrong):
+        page.locator(f'.word[data-w="{w}"]').first.click() if not touch else page.locator(f'.word[data-w="{w}"]').first.tap()
+        tap(f'.gap[data-g="{i}"]')
+    tap('#card-check')
+    check(f'{label}: falsches Wort fällt zurück', page.locator('.gap[data-g="4"]').inner_text().strip() == '……')
+    page.locator('.word[data-w="negativ"]').first.click() if not touch else page.locator('.word[data-w="negativ"]').first.tap()
+    tap('.gap[data-g="4"]'); tap('#card-check')
+    check(f'{label}: Merkkarte eingeheftet', page.locator('.cardtext.done').count() == 1)
+    page.screenshot(path=str(OUT / f'{label}-10-merkkarte-fertig.png'))
+    tap('.tab[data-t="einst"]')
+    code = page.locator('.code').inner_text()
+    check(f'{label}: Spielstand-Code angezeigt', code.startswith('SW-'))
+    tap('section#panel .close')
+
+    # Neu laden → Fortsetzen
+    page.reload(); page.wait_for_selector('#btn-continue')
+    check(f'{label}: Startbildschirm bietet Fortsetzen', 'Stationsuhr 23:40' in page.locator('.saveinfo').inner_text())
+    tap('#btn-continue'); page.wait_for_timeout(300)
+    check(f'{label}: Tür bleibt nach Neuladen offen', page.locator('#overlays svg').count() == 2)
+    # Raumwechsel
+    if touch: stage_click(page, 1560, 600, True)
+    stage_click(page, 1560, 600, touch)
+    page.wait_for_timeout(2200)
+    check(f'{label}: Vorschau Instrumentenkammer', 'Prototyp' in page.locator('section#panel').inner_text())
+    page.screenshot(path=str(OUT / f'{label}-11-kammer.png'))
+    check(f'{label}: keine JavaScript-Fehler', not errors)
+    if errors: print('  Fehler:', errors[:5])
+    b.close()
+
+def main():
+    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    try:
+        with sync_playwright() as p:
+            url = f'http://localhost:{PORT}/index.html'
+            run(p, 'desktop', {'width': 1920, 'height': 1080}, False, url)
+            run(p, 'ipad', {'width': 1180, 'height': 820}, True, url)
+            run(p, 'bundle-desktop', {'width': 1440, 'height': 900}, False, f'http://localhost:{PORT}/dist/index.html')
+    finally:
+        srv.terminate()
+    failed = [n for n, ok in results if not ok]
+    print(f'\n{len(results) - len(failed)} von {len(results)} Prüfungen bestanden')
+    sys.exit(1 if failed else 0)
+
+if __name__ == '__main__':
+    main()
